@@ -22,6 +22,7 @@ Village Mail's entire UI (mailbox list, message detail view, compose screen, pub
 - **Post office and public mailbox structures**: added to the village structure pool during world generation
 - **Optional integration with village-quests**: quest offers and reputation-driven consequences can arrive by mail, donations earn village reputation, and the Mail Person gains dialogue, when village-quests is installed
 - **Optional integration with village-builder**: post office structures register into village-builder's build pools, and construction milestones can notify mailbox-owning players, when village-builder is installed
+- **Optional integration with Minicraft**: a post office generated with Minicraft installed has a miniature mailbox in place of one of its two potted plants, and a mailbox and a pile of parcels turn up in Minicraft's dream as miniatures to find
 
 ## Pandorical
 

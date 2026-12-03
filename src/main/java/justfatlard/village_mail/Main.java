@@ -130,6 +130,8 @@ public class Main implements ModInitializer {
 			.model(MOD_ID + ":block/public_mailbox"));
 		PandoricalApi.content().registerModAssets(MOD_ID);
 
+		Registry.register(BuiltInRegistries.STRUCTURE_PROCESSOR, Identifier.fromNamespaceAndPath(MOD_ID, "minicraft_keepsake"),
+			justfatlard.village_mail.integration.MinicraftKeepsake.CODEC);
 		Registry.register(BuiltInRegistries.BLOCK, MAILBOX_ID, MAILBOX_BLOCK);
 		Registry.register(BuiltInRegistries.BLOCK, PUBLIC_MAILBOX_ID, PUBLIC_MAILBOX_BLOCK);
 

@@ -88,8 +88,12 @@ public class VillageStructureInjector {
 				// RIGID like every vanilla house: TERRAIN_MATCHING deforms the
 				// piece column-by-column to hug the ground, which is right for
 				// streets and farm plots and contorts a walled building
+				// The keepsake processor swaps one of the post office's two potted plants for a miniature mailbox
+				// when Minicraft is installed, and leaves it alone otherwise.
 				StructurePoolElement postOfficeElement = StructurePoolElement.legacy(
-					postOfficeId.toString()
+					postOfficeId.toString(),
+					net.minecraft.core.Holder.direct(new net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList(
+						java.util.List.of(justfatlard.village_mail.integration.MinicraftKeepsake.INSTANCE)))
 				).apply(StructureTemplatePool.Projection.RIGID);
 
 				StructureTemplatePool pool = poolRegistry.getValue(poolId);
