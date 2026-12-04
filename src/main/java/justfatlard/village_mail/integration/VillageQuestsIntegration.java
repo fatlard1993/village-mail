@@ -1,5 +1,6 @@
 package justfatlard.village_mail.integration;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
@@ -134,6 +135,8 @@ public class VillageQuestsIntegration {
             isLoaded = true;
             initReflection();
             if (reflectionAvailable) {
+                // Session-side: a singleplayer world after this one runs in the same JVM.
+                ServerLifecycleEvents.SERVER_STOPPED.register(server -> DEEP_ARC_DELIVERED.clear());
                 registerQuestsAndDialogues();
                 LOGGER.info("Village Quests integration enabled!");
             }
