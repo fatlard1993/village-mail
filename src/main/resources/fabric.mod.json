@@ -27,7 +27,8 @@
  },
  "suggests": {
   "village-quests-justfatlard": "*",
-  "village-builder": "*"
+  "village-builder": "*",
+  "minicraft-justfatlard": "*"
  },
  "custom": {
   "modmenu": {
