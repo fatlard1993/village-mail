@@ -4,6 +4,11 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.1": [
+      "Declares Minicraft as a mod it works with, the one that puts a miniature mailbox in a post office.",
+      "The Mail Person's once-only confession is forgotten when the server stops, so a new singleplayer world doesn't remember it from the last.",
+      "A mod menu icon: the mailbox on grass under a clear sky, flag up and a sealed letter in its slot, another letter flying in."
+    ],
     "1.1.0": [
       "With Minicraft installed, a post office has a miniature mailbox in place of one of its two potted plants, and a mailbox and a pile of parcels turn up in Minicraft's dream as miniatures to find."
     ],
