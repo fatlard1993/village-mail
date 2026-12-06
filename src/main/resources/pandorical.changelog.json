@@ -4,6 +4,9 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.2": [
+      "Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin."
+    ],
     "1.1.1": [
       "Declares Minicraft as a mod it works with, the one that puts a miniature mailbox in a post office.",
       "The Mail Person's once-only confession is forgotten when the server stops, so a new singleplayer world doesn't remember it from the last.",
