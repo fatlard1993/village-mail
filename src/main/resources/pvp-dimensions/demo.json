@@ -1,5 +1,6 @@
 {
   "demo": {
+    "guide": { "name": "Postmaster", "disguise": "minecraft:villager" },
     "name": "Village Mail",
     "icon": "village-mail:mailbox",
     "about": [
