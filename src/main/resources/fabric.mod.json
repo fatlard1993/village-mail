@@ -3,7 +3,7 @@
  "id": "village-mail",
  "version": "${version}",
  "name": "Village Mail",
- "description": "A postal system for villages: letters with items, carried for you",
+ "description": "Buy a mailbox from the village Mail Person and send other players letters with an item attached",
  "authors": [
   "justfatlard"
  ],
