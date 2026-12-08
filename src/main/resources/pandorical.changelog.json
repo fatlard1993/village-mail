@@ -4,6 +4,10 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.4": [
+      "The short description says how the post works, mailbox to letter.",
+      "The mailbox and public mailbox are in the Functional Blocks tab after the ender chest, in place of a tab of their own."
+    ],
     "1.1.3": [
       "The demo's guide is Postmaster as a villager, where npcd is installed."
     ],
