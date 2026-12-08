@@ -9,7 +9,8 @@
 	"entrypoints": {
 		"fabric-client-gametest": [
 			"justfatlard.village_mail.gametest.SmokeTest",
-			"justfatlard.village_mail.gametest.NothingThroughAnArena"
+			"justfatlard.village_mail.gametest.NothingThroughAnArena",
+			"justfatlard.village_mail.gametest.CreativeTabPlacing"
 		]
 	},
 	"depends": {

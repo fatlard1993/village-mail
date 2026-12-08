@@ -4,7 +4,6 @@
 	"block.village-mail.public_mailbox": "Public Mailbox",
 	"item.village-mail.public_mailbox": "Public Mailbox",
 	"entity.minecraft.villager.village-mail.mail_person": "Mail Person",
-	"itemGroup.village-mail.village_mail": "Village Mail",
 	"village-mail.screen.message_title": "Message",
 	"village-mail.screen.title_reply": "Reply",
 	"village-mail.screen.title_forward": "Forward",

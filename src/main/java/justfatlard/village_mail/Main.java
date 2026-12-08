@@ -10,7 +10,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -18,8 +18,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -66,7 +65,6 @@ public class Main implements ModInitializer {
 	public static final ResourceKey<Item> PUBLIC_MAILBOX_ITEM_KEY = ResourceKey.create(Registries.ITEM, PUBLIC_MAILBOX_ID);
 	public static final ResourceKey<PoiType> PUBLIC_MAILBOX_POI_KEY = ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, PUBLIC_MAILBOX_ID);
 	public static final ResourceKey<VillagerProfession> MAIL_PERSON_KEY = ResourceKey.create(Registries.VILLAGER_PROFESSION, MAIL_PERSON_ID);
-	public static final ResourceKey<CreativeModeTab> ITEM_GROUP_KEY = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.fromNamespaceAndPath(MOD_ID, "village_mail"));
 
 	// Personal mailbox: player-owned, not a job site
 	public static final MailboxBlock MAILBOX_BLOCK = new MailboxBlock(
@@ -232,15 +230,9 @@ public class Main implements ModInitializer {
 
 		VillageQuestsIntegration.init();
 
-		CreativeModeTab mailGroup = FabricCreativeModeTab.builder()
-			.icon(() -> new ItemStack(PUBLIC_MAILBOX_ITEM))
-			.title(Component.translatable("itemGroup.village-mail.village_mail"))
-			.displayItems((context, entries) -> {
-				entries.accept(new ItemStack(PUBLIC_MAILBOX_ITEM));
-				entries.accept(new ItemStack(MAILBOX_ITEM));
-			})
-			.build();
-		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ITEM_GROUP_KEY, mailGroup);
+		// Beside the ender chest, the other box that is yours wherever it stands.
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output ->
+			output.insertAfter(Items.ENDER_CHEST, MAILBOX_ITEM, PUBLIC_MAILBOX_ITEM));
 
 		LOGGER.info("Loaded Village Mail mod");
 	}
