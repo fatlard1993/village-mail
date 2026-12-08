@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -51,6 +50,7 @@ import justfatlard.village_mail.integration.VillageQuestsIntegration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 public class Main implements ModInitializer {
 	private static final Logger LOGGER = LoggerFactory.getLogger("village-mail");
 	public static final String MOD_ID = "village-mail";
@@ -147,12 +147,12 @@ public class Main implements ModInitializer {
 		Registry.register(BuiltInRegistries.ITEM, MAILBOX_ID, MAILBOX_ITEM);
 		Registry.register(BuiltInRegistries.ITEM, PUBLIC_MAILBOX_ID, PUBLIC_MAILBOX_ITEM);
 
-		PUBLIC_MAILBOX_POI = PoiHelper.register(
-			PUBLIC_MAILBOX_ID,
+		PUBLIC_MAILBOX_POI = PoiTypes.register(
+			PUBLIC_MAILBOX_POI_KEY,
+			ImmutableSet.copyOf(PUBLIC_MAILBOX_BLOCK.getStateDefinition().getPossibleStates()),
 			1,  // ticket count (villagers that can use it)
-			48, // search distance (same as vanilla workstations)
-			PUBLIC_MAILBOX_BLOCK
-		);
+			48  // search distance (same as vanilla workstations)
+		).value();
 		LOGGER.info("Registered POI: " + PUBLIC_MAILBOX_ID);
 
 		MAIL_PERSON = Registry.register(
