@@ -752,6 +752,9 @@ public class MailDeliveryManager {
 		if (source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.IN_FIRE) || source.is(DamageTypes.LAVA)) {
 			return "A fire took them.";
 		}
+		if (source.is(DamageTypes.FREEZE)) {
+			return "The cold took them.";
+		}
 		if (source.is(DamageTypes.LIGHTNING_BOLT)) {
 			return "Lightning struck.";
 		}
