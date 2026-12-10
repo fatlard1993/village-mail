@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -71,6 +72,9 @@ public class Main implements ModInitializer {
 		BlockBehaviour.Properties.of()
 			.setId(MAILBOX_BLOCK_KEY)
 			.strength(2.5f)
+			// A wooden box on a wooden post, with a painted tin lid and front: wood is most of it,
+			// and wood is what it is drawn crumbling into.
+			.sound(BlockSoundSets.WOOD)
 			.noOcclusion()
 			// Solid, said outright. Worked out from the collision box otherwise - an average
 			// of the three sides against 0.72917 - and a mailbox comes to 0.625, so flowing
@@ -85,6 +89,8 @@ public class Main implements ModInitializer {
 		BlockBehaviour.Properties.of()
 			.setId(PUBLIC_MAILBOX_BLOCK_KEY)
 			.strength(3.0f)
+			// A painted iron post box: iron's own sound, as a block of iron or iron bars make.
+			.sound(BlockSoundSets.IRON)
 			.noOcclusion()
 			// The same, and the same reason: see the personal mailbox above.
 			.forceSolidOn()
@@ -110,15 +116,16 @@ public class Main implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		// Mirror the mailboxes into Pandorical's content registry. Both use the default
-		// stone-sounding Properties.of(), so the client copies stone to stay in step.
+		// Mirror the mailboxes into Pandorical's content registry. Each stands in as a block of its
+		// own sound, the wooden one as planks and the iron one as a block of iron, so the client's
+		// steps and breaks sound as the server's do. Hardness and tool come from the real blocks.
 		PandoricalApi.content().registerBlock(MOD_ID + ":mailbox", new BlockRegistration()
-			.baseBlock("minecraft:stone")
+			.baseBlock("minecraft:oak_planks")
 			.property("facing")
 			.interactive()
 			.model(MOD_ID + ":block/mailbox"));
 		PandoricalApi.content().registerBlock(MOD_ID + ":public_mailbox", new BlockRegistration()
-			.baseBlock("minecraft:stone")
+			.baseBlock("minecraft:iron_block")
 			.property("facing")
 			.interactive()
 			.model(MOD_ID + ":block/public_mailbox"));
