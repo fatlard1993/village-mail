@@ -1,6 +1,11 @@
 package justfatlard.village_mail.mail;
 
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.api.RealmApi;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
@@ -26,13 +31,11 @@ import java.util.stream.Collectors;
  * person's visits leave their gifts here, and all of it is forgotten when the player leaves. Nothing
  * here is saved, because nothing here is meant to outlast the arena.
  *
- * <p>Arenas are told apart by their dimension's namespace alone, so this mod needs nothing from PvP
- * Dimensions to know one.
+ * <p>An arena is any world whose mod tells Pandorical its ground is thrown away when it is done with
+ * ({@code EPHEMERAL}), so this mod needs nothing from PvP Dimensions to know one, and any other mod's
+ * throwaway world gets the same post.
  */
 public final class ArenaPost implements Letters {
-	/** The namespace of every PvP Dimensions arena dimension. */
-	public static final String ARENA_NAMESPACE = "pvp-dimensions-justfatlard";
-
 	/**
 	 * How close two players in one arena dimension are to be in the same arena. Arenas share a
 	 * dimension a couple of thousand blocks apart, and one is at most a few hundred blocks across,
@@ -74,12 +77,13 @@ public final class ArenaPost implements Letters {
 	// ========== Telling an arena ==========
 
 	public static boolean isArena(Level level) {
-		return level != null && ARENA_NAMESPACE.equals(level.dimension().identifier().getNamespace());
+		return level != null && PandoricalApi.realms().has(level, RealmApi.Trait.EPHEMERAL);
 	}
 
 	/** For a dimension written down as text, the way {@link PlayerMailStorage} keeps one. */
 	public static boolean isArena(String dimension) {
-		return dimension != null && dimension.startsWith(ARENA_NAMESPACE + ":");
+		Identifier id = dimension == null ? null : Identifier.tryParse(dimension);
+		return id != null && PandoricalApi.realms().has(ResourceKey.create(Registries.DIMENSION, id), RealmApi.Trait.EPHEMERAL);
 	}
 
 	/**

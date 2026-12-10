@@ -3,10 +3,13 @@
 	"id": "village-mail-gametest",
 	"version": "1.0.0",
 	"name": "Village Mail game tests",
-	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, then checks mail carries nothing into or out of a PvP Dimensions arena.",
+	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, then checks mail carries nothing into or out of an arena.",
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"justfatlard.village_mail.gametest.TestRealms"
+		],
 		"fabric-client-gametest": [
 			"justfatlard.village_mail.gametest.SmokeTest",
 			"justfatlard.village_mail.gametest.NothingThroughAnArena",
