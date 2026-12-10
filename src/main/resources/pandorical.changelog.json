@@ -4,6 +4,9 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.7": [
+      "Mail treats any world whose mod tells Pandorical its ground is thrown away as an arena, with a post of its own that carries nothing in or out."
+    ],
     "1.1.6": [
       "A villager who froze to death gets an obituary that says the cold took them."
     ],
