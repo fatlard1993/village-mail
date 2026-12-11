@@ -44,6 +44,7 @@ import justfatlard.village_mail.block.PublicMailboxBlockEntity;
 import justfatlard.village_mail.mail.ArenaPost;
 import justfatlard.village_mail.mail.MailDeliveryManager;
 import justfatlard.village_mail.mail.PlayerMailStorage;
+import justfatlard.village_mail.mail.Sealed;
 import justfatlard.village_mail.pandorical.MailHud;
 import justfatlard.village_mail.pandorical.MailScreens;
 import justfatlard.village_mail.integration.VillageBuilderIntegration;
@@ -178,10 +179,12 @@ public class Main implements ModInitializer {
 		LOGGER.info("Registered profession: " + MAIL_PERSON_ID + " with POI: " + PUBLIC_MAILBOX_POI);
 
 		ServerTickEvents.END_SERVER_TICK.register(MAIL_MANAGER::tick);
+		ServerTickEvents.END_SERVER_TICK.register(Sealed::tick);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			MAIL_MANAGER.reset();
 			ArenaPost.get().clear();
 		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> Sealed.clear());
 
 		// Into or out of a PvP Dimensions arena: the arena's post is left behind, and a mail
 		// screen still open is shut on this side of the line, where its attachment is dealt
@@ -219,6 +222,7 @@ public class Main implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			MailScreens.onPlayerDisconnect(handler.getPlayer().getUUID());
 			MailHud.onPlayerDisconnect(handler.getPlayer().getUUID());
+			Sealed.forget(handler.getPlayer().getUUID());
 		});
 
 		// Registration order matters:

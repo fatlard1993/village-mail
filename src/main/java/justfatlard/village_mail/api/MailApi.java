@@ -335,7 +335,9 @@ public final class MailApi {
 
 	private static void notifyPlayerIfOnline(MinecraftServer server, UUID recipientUuid, String senderName) {
 		ServerPlayer player = server.getPlayerList().getPlayer(recipientUuid);
-		if (player != null) {
+		// Somebody the post cannot reach where they are (a sealed world, held at the gate) is not
+		// told: the letter waits at the post, and the badge comes back when they are free.
+		if (player != null && !justfatlard.village_mail.mail.Sealed.closed(player)) {
 			// A letter for someone with no mailbox is held at the post, and the notice says
 			// so: "You have mail" sent players to a public mailbox and a mail person who
 			// both, until they knew about held mail, had nothing for them.

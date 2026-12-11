@@ -14,6 +14,7 @@ import justfatlard.village_mail.integration.VillageBuilderIntegration;
 import justfatlard.village_mail.api.MailApi;
 import justfatlard.village_mail.api.MailApiImpl;
 import justfatlard.village_mail.mail.ArenaPost;
+import justfatlard.village_mail.mail.Sealed;
 import justfatlard.village_mail.mail.Letters;
 import justfatlard.village_mail.mail.MailMessage;
 import justfatlard.village_mail.mail.MessageButton;
@@ -248,6 +249,7 @@ public final class MailScreens {
 			sendPandoricalRequiredMessage(player);
 			return;
 		}
+		if (refusedClosed(player)) return;
 		renderMailbox(player, ownerName, false, 0);
 	}
 
@@ -510,6 +512,7 @@ public final class MailScreens {
 			sendPandoricalRequiredMessage(player);
 			return;
 		}
+		if (refusedClosed(player)) return;
 
 		List<RecipientEntry> recipients = mergePrefill(recipientsFor(player), prefillRecipientUuid, prefillRecipientName);
 
@@ -655,6 +658,7 @@ public final class MailScreens {
 			sendPandoricalRequiredMessage(player);
 			return;
 		}
+		if (refusedClosed(player)) return;
 
 		PublicMailboxSession session = new PublicMailboxSession();
 		session.place = ArenaPost.place(player);
@@ -733,6 +737,7 @@ public final class MailScreens {
 
 	/** The post hands over what it holds for this player and opens their inbox. */
 	private static void openHeldMail(ServerPlayer player) {
+		if (refusedClosed(player)) return;
 		ArenaPost.letters(player).collectPending(player.getUUID());
 		openMailbox(player, player.getName().getString());
 	}
@@ -860,6 +865,7 @@ public final class MailScreens {
 			sendError(player, "village-mail.error.no_item");
 			return;
 		}
+		if (refusedClosed(player)) return;
 		ItemStack taken = donation.copy();
 		session.container.setItem(0, ItemStack.EMPTY);
 		session.consumed = true;
@@ -1098,6 +1104,8 @@ public final class MailScreens {
 			sendError(sender, "village-mail.error.invalid_recipient");
 			return false;
 		}
+		// Nothing goes out of a sealed world or from somebody held at the gate: see Sealed.
+		if (refusedClosed(sender)) return false;
 		// In a PvP Dimensions arena, the arena's own post: see ArenaPost.
 		boolean arena = ArenaPost.isArena(sender.level());
 		ServerPlayer arenaRecipient = null;
@@ -1145,7 +1153,7 @@ public final class MailScreens {
 		MailMessage message = builder.build();
 		if (arena) {
 			ArenaPost.get().deliver(arenaRecipient, message);
-			if (arenaRecipient != sender) {
+			if (arenaRecipient != sender && !Sealed.closed(arenaRecipient)) {
 				arenaRecipient.sendSystemMessage(Component.translatable("village-mail.api.new_mail_from", sender.getName().getString())
 					.withStyle(ChatFormatting.YELLOW), true);
 			}
@@ -1172,6 +1180,8 @@ public final class MailScreens {
 			sendError(player, "village-mail.error.message_not_found");
 			return;
 		}
+		// Nothing comes into a sealed world or to somebody held at the gate: see Sealed.
+		if (refusedClosed(player)) return;
 		synchronized (message) {
 			if (message.isItemsCollected()) {
 				sendError(player, "village-mail.error.already_collected");
@@ -1195,6 +1205,13 @@ public final class MailScreens {
 
 		if (!ArenaPost.isArena(player.level())) MailApiImpl.fireItemsCollected(player.getUUID(), message);
 		player.sendSystemMessage(Component.translatable("village-mail.feedback.items_collected").withStyle(ChatFormatting.GREEN), true);
+	}
+
+	/** Where the post is closed to this player, said so and true. See {@link Sealed#closed}. */
+	private static boolean refusedClosed(ServerPlayer player) {
+		if (!Sealed.closed(player)) return false;
+		sendError(player, "village-mail.error.sealed");
+		return true;
 	}
 
 	private static void sendError(ServerPlayer player, String translationKey) {

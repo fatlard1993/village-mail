@@ -3,7 +3,7 @@
 	"id": "village-mail-gametest",
 	"version": "1.0.0",
 	"name": "Village Mail game tests",
-	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, then checks mail carries nothing into or out of an arena.",
+	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, then checks mail carries nothing into or out of an arena, a sealed world or the gate.",
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
@@ -13,6 +13,7 @@
 		"fabric-client-gametest": [
 			"justfatlard.village_mail.gametest.SmokeTest",
 			"justfatlard.village_mail.gametest.NothingThroughAnArena",
+			"justfatlard.village_mail.gametest.NothingThroughTheSeal",
 			"justfatlard.village_mail.gametest.CreativeTabPlacing",
 			"justfatlard.village_mail.gametest.FrozenObituary",
 			"justfatlard.village_mail.gametest.MailboxesSoundOfWhatTheyAre"

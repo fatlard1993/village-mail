@@ -38,7 +38,8 @@ public final class MailHud {
 		if (!PandoricalApi.isAvailable(player) || !PandoricalApi.hasCapability(player, "hud")) return;
 
 		// What is waiting where the player stands: an arena's own post inside a PvP Dimensions arena.
-		int count = ArenaPost.letters(player).getUnreadCount(player.getUUID());
+		// Nothing for somebody the post cannot reach where they are: a sealed world, or held at the gate.
+		int count = justfatlard.village_mail.mail.Sealed.closed(player) ? 0 : ArenaPost.letters(player).getUnreadCount(player.getUUID());
 		UUID uuid = player.getUUID();
 
 		if (count <= 0) {

@@ -404,6 +404,8 @@ public class MailDeliveryManager {
 		// Entity search runs per player, O(players * entities_in_box). For a small SMP this is fine.
 		// On larger servers, consider staggering players across ticks.
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			// No call for somebody the post cannot reach where they are: see Sealed.
+			if (Sealed.closed(player)) continue;
 			// In a PvP Dimensions arena the mail person calls at the player's arena mailbox, and
 			// what it leaves stays in the arena's post. See ArenaPost.
 			boolean arena = ArenaPost.isArena(player.level());
@@ -496,7 +498,7 @@ public class MailDeliveryManager {
 		// Remaining 50%: just presence, the mail person walks over but leaves nothing
 
 		ServerPlayer owner = server.getPlayerList().getPlayer(mailbox.getOwnerUuid());
-		if (owner != null) {
+		if (owner != null && !Sealed.closed(owner)) {
 			if (roll < 0.50f) {
 				owner.sendSystemMessage(Component.translatable("village-mail.delivery.villager_gift").withStyle(ChatFormatting.YELLOW), true);
 			}
