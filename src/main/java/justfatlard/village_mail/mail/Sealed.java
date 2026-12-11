@@ -2,6 +2,7 @@ package justfatlard.village_mail.mail;
 
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.village_mail.pandorical.MailHud;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -10,7 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Where the post cannot reach a player.
+ * Where the post cannot reach a player, and what their things are not theirs to post.
  *
  * <p>Closed: a world whose mod tells Pandorical it is sealed (spawn-lock's lobby), where nothing is
  * sent in or out, or a player held short of play at all (at spawn-lock's gate, wherever its pen is).
@@ -18,6 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * letter has come: what is sent to them waits at the post, as it does for somebody offline, and the
  * badge comes back when they are free. An arena's own post never crosses the arena's edge, so a
  * sealed arena still has one, though not for somebody held.
+ *
+ * <p>On loan: a pack that is not the player's own right now (a lesson's props, a builder's
+ * materials), as the lending mod tells Pandorical. Nothing of it is posted and nothing collected
+ * into it from the server's post: one would be made from nothing, the other lost when the loan
+ * ends. An arena's post is left alone, since everything in it stays in the arena and is thrown
+ * away with it.
  */
 public final class Sealed {
 	private Sealed() {}
@@ -30,6 +37,12 @@ public final class Sealed {
 		if (player == null) return false;
 		// Pandorical's answer, but for a sealed arena: its own post stays open to anyone not held.
 		return ArenaPost.isArena(player.level()) ? PandoricalApi.isHeld(player) : PandoricalApi.isClosed(player);
+	}
+
+	/** Why this player's pack is not theirs to post from or collect into, or null where it is. */
+	public static Component onLoan(ServerPlayer player) {
+		if (player == null || ArenaPost.isArena(player.level())) return null;
+		return PandoricalApi.loans().onLoan(player);
 	}
 
 	/** Once a second: whoever has just come into a closed place, or free of one, has their badge put right. */

@@ -865,7 +865,7 @@ public final class MailScreens {
 			sendError(player, "village-mail.error.no_item");
 			return;
 		}
-		if (refusedClosed(player)) return;
+		if (refusedClosed(player) || refusedOnLoan(player, "village-mail.error.on_loan_send")) return;
 		ItemStack taken = donation.copy();
 		session.container.setItem(0, ItemStack.EMPTY);
 		session.consumed = true;
@@ -1104,8 +1104,10 @@ public final class MailScreens {
 			sendError(sender, "village-mail.error.invalid_recipient");
 			return false;
 		}
-		// Nothing goes out of a sealed world or from somebody held at the gate: see Sealed.
+		// Nothing goes out of a sealed world or from somebody held at the gate, and nothing of a
+		// pack on loan goes out at all: see Sealed.
 		if (refusedClosed(sender)) return false;
+		if (attachment != null && !attachment.isEmpty() && refusedOnLoan(sender, "village-mail.error.on_loan_send")) return false;
 		// In a PvP Dimensions arena, the arena's own post: see ArenaPost.
 		boolean arena = ArenaPost.isArena(sender.level());
 		ServerPlayer arenaRecipient = null;
@@ -1180,8 +1182,10 @@ public final class MailScreens {
 			sendError(player, "village-mail.error.message_not_found");
 			return;
 		}
-		// Nothing comes into a sealed world or to somebody held at the gate: see Sealed.
+		// Nothing comes into a sealed world or to somebody held at the gate, and nothing into a pack
+		// on loan, which would lose it when the loan ends: see Sealed.
 		if (refusedClosed(player)) return;
+		if (message.hasUncollectedItems() && refusedOnLoan(player, "village-mail.error.on_loan_collect")) return;
 		synchronized (message) {
 			if (message.isItemsCollected()) {
 				sendError(player, "village-mail.error.already_collected");
@@ -1211,6 +1215,14 @@ public final class MailScreens {
 	private static boolean refusedClosed(ServerPlayer player) {
 		if (!Sealed.closed(player)) return false;
 		sendError(player, "village-mail.error.sealed");
+		return true;
+	}
+
+	/** Where this player's pack is on loan, said so with why and true. See {@link Sealed#onLoan}. */
+	private static boolean refusedOnLoan(ServerPlayer player, String translationKey) {
+		Component why = Sealed.onLoan(player);
+		if (why == null) return false;
+		player.sendSystemMessage(Component.translatable(translationKey, why).withStyle(ChatFormatting.RED));
 		return true;
 	}
 

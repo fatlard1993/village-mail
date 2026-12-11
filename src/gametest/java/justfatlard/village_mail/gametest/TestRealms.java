@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Stand-ins at init. An arena: a world of the test mod's own, registered with Pandorical as one
  * whose ground is thrown away, which is all village-mail asks to know an arena by. A sealed world:
  * the overworld itself, for as long as {@link #SEALED} says, the way spawn-lock's lobby is one. And
- * a gate, switched the same way, the way spawn-lock holds a player.
+ * a gate and a loan, switched the same way, the way spawn-lock holds a player and a lesson lends one
+ * a pack.
  */
 public final class TestRealms implements ModInitializer {
 	public static final ResourceKey<Level> ARENA = ResourceKey.create(Registries.DIMENSION,
@@ -27,6 +28,8 @@ public final class TestRealms implements ModInitializer {
 	public static final AtomicBoolean SEALED = new AtomicBoolean();
 	/** Every player is held at the gate while this is set. */
 	public static final AtomicBoolean HELD = new AtomicBoolean();
+	/** Every player's pack is on loan while this is set. */
+	public static final AtomicBoolean LENT = new AtomicBoolean();
 
 	@Override
 	public void onInitialize() {
@@ -36,5 +39,6 @@ public final class TestRealms implements ModInitializer {
 			Component.literal("the sealed stand-in"), dimension -> SEALED.get() && dimension == Level.OVERWORLD,
 			EnumSet.of(RealmApi.Trait.SEALED)));
 		PandoricalApi.heldWhile(player -> HELD.get());
+		PandoricalApi.loans().register(player -> LENT.get() ? Component.literal("playing a test game") : null);
 	}
 }

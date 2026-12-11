@@ -52,6 +52,8 @@
 	"village-mail.error.self_send": "You can't send mail to yourself",
 	"village-mail.error.not_in_arena": "The post here only reaches players in this arena.",
 	"village-mail.error.sealed": "The post can't reach you here.",
+	"village-mail.error.on_loan_send": "You can't post things while %s: what you are carrying isn't yours to send.",
+	"village-mail.error.on_loan_collect": "You can't collect things while %s: they would be lost with what you are carrying when you hand it back.",
 	"village-mail.error.recipient_not_found": "Recipient not found",
 	"village-mail.error.empty_message": "Message cannot be empty",
 	"village-mail.error.invalid_recipient": "Invalid recipient",
