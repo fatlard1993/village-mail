@@ -4,6 +4,9 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.8": [
+      "The mailbox sounds of wood and the public mailbox of iron, where both sounded of stone."
+    ],
     "1.1.7": [
       "Mail treats any world whose mod tells Pandorical its ground is thrown away as an arena, with a post of its own that carries nothing in or out."
     ],
