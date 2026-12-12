@@ -4,6 +4,10 @@
     "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
   ],
   "versions": {
+    "1.1.9": [
+      "Letters and parcels no longer reach someone still waiting at the gate or in a sealed world: they wait at the post until the person is free, and nothing is posted or collected from there.",
+      "Nothing is posted out of or collected into gear that isn't yours, like an arena loadout or a lesson's props; a letter with nothing attached still goes."
+    ],
     "1.1.8": [
       "The mailbox sounds of wood and the public mailbox of iron, where both sounded of stone."
     ],
