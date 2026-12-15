@@ -8,7 +8,8 @@
   "justfatlard"
  ],
  "contact": {
-  "sources": "https://github.com/fatlard1993/village-mail"
+  "sources": "https://github.com/fatlard1993/village-mail",
+  "issues": "https://github.com/fatlard1993/village-mail/issues"
  },
  "license": "MIT",
  "icon": "assets/village-mail/icon.png",
