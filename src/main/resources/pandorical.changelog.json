@@ -1,8 +1,9 @@
 {
   "overview": [
     "A postal system for villages: buy a mailbox from the village Mail Person, write to other players with an item attached, and get deliveries, gifts and village news.",
-    "It needs Pandorical on the server and on the client; without it you get a chat message instead of a mail screen."
+    "Villagers write too: thank-yous, news, and a letter when someone you knew in the village dies."
   ],
+  "group": "Together",
   "versions": {
     "1.1.9": [
       "Letters and parcels no longer reach someone still waiting at the gate or in a sealed world: they wait at the post until the person is free, and nothing is posted or collected from there.",
