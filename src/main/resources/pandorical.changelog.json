@@ -35,7 +35,6 @@
       "With Minicraft installed, a post office has a miniature mailbox in place of one of its two potted plants, and a mailbox and a pile of parcels turn up in Minicraft's dream as miniatures to find."
     ],
     "1.0.7": [
-      "Mail saves to disk off the server thread.",
       "Village notice boards save off the server thread, and through a temporary file so a crash mid-save can't wipe them."
     ],
     "1.0.6": [
