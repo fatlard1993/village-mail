@@ -4,6 +4,8 @@
 
 Buy a mailbox from the village's Mail Person, write to other players with an item tucked in, and the post comes to you: letters from friends, gifts and visits from the Mail Person, the village's news, and now and then an obituary when a villager you knew dies.
 
+![A letter from Ann open in the mailbox: a note asking you round to the mill on Sunday, one item attached, and buttons to collect it, reply or forward](screenshots/letter.jpg)
+
 ## Features
 
 - **Personal mailbox**: purchasable from a Mail Person villager for 5 emeralds (not craftable); only its owner can open it; shows your unread and read messages, lets you compose new mail

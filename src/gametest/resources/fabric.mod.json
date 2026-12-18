@@ -16,7 +16,8 @@
 			"justfatlard.village_mail.gametest.NothingThroughTheSeal",
 			"justfatlard.village_mail.gametest.CreativeTabPlacing",
 			"justfatlard.village_mail.gametest.FrozenObituary",
-			"justfatlard.village_mail.gametest.MailboxesSoundOfWhatTheyAre"
+			"justfatlard.village_mail.gametest.MailboxesSoundOfWhatTheyAre",
+			"justfatlard.village_mail.gametest.Showcase"
 		]
 	},
 	"depends": {
