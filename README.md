@@ -1,5 +1,7 @@
 # Village Mail
 
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/village-mail"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+
 Buy a mailbox from the village's Mail Person, write to other players with an item tucked in, and the post comes to you: letters from friends, gifts and visits from the Mail Person, the village's news, and now and then an obituary when a villager you knew dies.
 
 ## Features
