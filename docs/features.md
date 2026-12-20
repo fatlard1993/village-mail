@@ -10,6 +10,7 @@
 - **Villager obituaries**: when a villager dies (not when it is zombified), mailbox owners within 128 blocks who knew it receive a short delayed letter about it, and a notice goes up on the nearby notice boards for everyone
 - **Unread-mail HUD badge**: a small "✉ X" count appears in the top-right corner of the screen whenever you have unread mail, updating live as messages arrive or are read
 - **[PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) arenas**, and any other world whose mod tells Pandorical its ground is thrown away when it is done with: inside one the mail is the arena's own. A mailbox put down there leaves your real one where it is, letters go only to players in the same arena (or to yourself, so a solo arena has something to post), and the Mail Person's gifts stay in the arena's post. Nothing is carried in or out, and it is all forgotten when you leave. The mod ships a PvP Dimensions demo to try it in
+- **Guess who**: PvP Dimensions' guessing game can draw the personal mailbox as one of its suspects
 - **A mailbox holds 100 letters**: past that the oldest read ones go first. Letters with an item still in them are kept past 100, up to 200, where the oldest go even with their items
 - **Post offices**: most villages of any size generate with a post office and its public mailbox
 - **With [Village Quests](https://github.com/fatlard1993/village-quests)**: quest offers and reputation-driven consequences can arrive by mail, donations earn village reputation, and the Mail Person gains dialogue
