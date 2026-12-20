@@ -51,8 +51,6 @@ public class VillageQuestsIntegration {
     private static Object cachedGiftGivenAction;          // enum constant GIFT_GIVEN
 
     // QuestRegistry
-    private static Class<?> cachedQuestGeneratorInterface;
-    private static Method cachedRegisterProfessionQuestMethod;
 
     // DialogueRegistry.DialogueBuilder
     private static Class<?> cachedDialogueBuilderClass;
@@ -88,12 +86,6 @@ public class VillageQuestsIntegration {
             cachedRecordActionMethod = memoryClass.getMethod("recordAction",
                 ServerPlayer.class, actionTypeEnum, BlockPos.class, String.class);
             cachedGiftGivenAction = Enum.valueOf((Class<Enum>) actionTypeEnum, "GIFT_GIVEN");
-
-            // --- QuestRegistry ---
-            Class<?> questRegistryClass = Class.forName("justfatlard.village_quests.api.QuestRegistry");
-            cachedQuestGeneratorInterface = Class.forName("justfatlard.village_quests.api.QuestRegistry$QuestGenerator");
-            cachedRegisterProfessionQuestMethod = questRegistryClass.getMethod("registerProfessionQuest",
-                String.class, cachedQuestGeneratorInterface);
 
             // --- DialogueRegistry.DialogueBuilder ---
             cachedDialogueBuilderClass = Class.forName("justfatlard.village_quests.api.DialogueRegistry$DialogueBuilder");
@@ -158,32 +150,10 @@ public class VillageQuestsIntegration {
 
     private static void registerQuestsAndDialogues() {
         try {
-            registerMailQuests();
             registerMailDialogues();
         } catch (Exception e) {
             LOGGER.error("Failed to integrate with Village Quests: {}", e.getMessage(), e);
         }
-    }
-
-    /**
-     * Register a QuestGenerator for "mail_person" that returns null.
-     * VQ's own MailSystemIntegration handles quest generation for the mail person
-     * profession; this registration ensures the profession is recognized by the
-     * quest system without overriding VQ's built-in behaviour.
-     */
-    private static void registerMailQuests() throws Exception {
-        Object questGenerator = java.lang.reflect.Proxy.newProxyInstance(
-            cachedQuestGeneratorInterface.getClassLoader(),
-            new Class<?>[] { cachedQuestGeneratorInterface },
-            (proxy, method, args) -> {
-                if ("generate".equals(method.getName())) {
-                    return null;
-                }
-                return null;
-            }
-        );
-
-        cachedRegisterProfessionQuestMethod.invoke(null, "mail_person", questGenerator);
     }
 
     /**
