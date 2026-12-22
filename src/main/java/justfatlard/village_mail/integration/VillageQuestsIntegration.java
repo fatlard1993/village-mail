@@ -47,6 +47,8 @@ public class VillageQuestsIntegration {
     private static Method cachedModifyReputationMethod;   // static: (ServerPlayer, BlockPos, int, String) -> boolean
 
     // RecentActionsMemory
+    private static Method cachedGetVillageNameMethod;     // static: (BlockPos) -> String
+    private static Method cachedKnowsVillageMethod;       // static: (ServerPlayer, BlockPos) -> boolean
     private static Method cachedRecordActionMethod;       // static: (ServerPlayer, ActionType, BlockPos, String) -> void
     private static Object cachedGiftGivenAction;          // enum constant GIFT_GIVEN
 
@@ -103,6 +105,14 @@ public class VillageQuestsIntegration {
             LOGGER.info("Village Quests reflection cache initialized");
         } catch (Exception e) {
             LOGGER.error("Failed to initialize Village Quests reflection: {}", e.getMessage(), e);
+        }
+
+        try {
+            Class<?> apiClass = Class.forName("justfatlard.village_quests.api.VillageQuestsAPI");
+            cachedGetVillageNameMethod = apiClass.getMethod("getVillageName", BlockPos.class);
+            cachedKnowsVillageMethod = apiClass.getMethod("knowsVillage", ServerPlayer.class, BlockPos.class);
+        } catch (Exception e) {
+            LOGGER.warn("This Village Quests cannot say which villages a player knows: {}", e.getMessage());
         }
 
         // VillagerMemory reflection (optional: persists deep confession across restarts)
@@ -339,6 +349,26 @@ public class VillageQuestsIntegration {
     // ========================================================================
     // Reputation
     // ========================================================================
+
+    /** The name of the village at a place, or null if nothing has named it. */
+    public static String villageName(BlockPos village) {
+        return isLoaded ? (String) ask(cachedGetVillageNameMethod, village) : null;
+    }
+
+    /** Whether a player has been to a village or has standing there. False without Village Quests to say. */
+    public static boolean knowsVillage(ServerPlayer player, BlockPos village) {
+        return isLoaded && Boolean.TRUE.equals(ask(cachedKnowsVillageMethod, player, village));
+    }
+
+    private static Object ask(Method method, Object... arguments) {
+        if (method == null) return null;
+        try {
+            return method.invoke(null, arguments);
+        } catch (Exception e) {
+            LOGGER.error("Village Quests' {} failed", method.getName(), e);
+            return null;
+        }
+    }
 
     /**
      * Process reputation increase for a village donation; rarer items give more.

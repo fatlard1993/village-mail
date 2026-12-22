@@ -4,12 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import justfatlard.village_mail.integration.VillageBuilderIntegration;
+import justfatlard.village_mail.pandorical.MailHud;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -53,6 +56,18 @@ public final class VillageGifts {
 		tellTheVillage(level, place, eaten, kept);
 		LOGGER.info("Gave the village at {} {} food and {} other items", place, eaten, kept);
 		return true;
+	}
+
+	/** A letter from the village to whoever gave it something. */
+	public static void thank(MinecraftServer server, UUID donor, Component body) {
+		PlayerMailStorage.get(server).addMessage(donor, new MailMessage.Builder()
+			.sender(null, "The Village")
+			.recipient(donor)
+			.type(MailMessage.MessageType.VILLAGER)
+			.body(body.getString())
+			.build());
+		ServerPlayer online = server.getPlayerList().getPlayer(donor);
+		if (online != null) MailHud.updateUnreadCount(online);
 	}
 
 	/** Food a villager would eat; a golden apple is worth more to the village than as bread. */

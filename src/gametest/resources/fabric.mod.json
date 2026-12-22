@@ -3,7 +3,7 @@
 	"id": "village-mail-gametest",
 	"version": "1.0.0",
 	"name": "Village Mail game tests",
-	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, then checks mail carries nothing into or out of an arena, a sealed world, the gate or a pack on loan.",
+	"description": "Loads the mod and joins a world, checks a frozen villager's obituary names the cold, that a donation is given once and reaches a village far away, then checks mail carries nothing into or out of an arena, a sealed world, the gate or a pack on loan.",
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
@@ -18,6 +18,7 @@
 			"justfatlard.village_mail.gametest.FrozenObituary",
 			"justfatlard.village_mail.gametest.MailboxesSoundOfWhatTheyAre",
 			"justfatlard.village_mail.gametest.DonationsCountOnce",
+			"justfatlard.village_mail.gametest.GiftsReachFarVillages",
 			"justfatlard.village_mail.gametest.Showcase"
 		]
 	},

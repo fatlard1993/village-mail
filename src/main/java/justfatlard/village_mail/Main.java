@@ -232,6 +232,7 @@ public class Main implements ModInitializer {
 		// 4. VQ init after MailScreens: VQ's MailSystemIntegration may send mail back
 		PlayerMailStorage.init();
 		justfatlard.village_mail.mail.VillageBulletin.init();
+		justfatlard.village_mail.mail.VillageParcels.init();
 
 		MailScreens.registerHandlers();
 

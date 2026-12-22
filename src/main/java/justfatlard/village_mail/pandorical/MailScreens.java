@@ -11,6 +11,7 @@ import justfatlard.pandorical.protocol.OpenScreenS2C;
 
 import justfatlard.village_mail.Main;
 import justfatlard.village_mail.integration.VillageBuilderIntegration;
+import justfatlard.village_mail.integration.VillageQuestsIntegration;
 import justfatlard.village_mail.api.MailApi;
 import justfatlard.village_mail.api.MailApiImpl;
 import justfatlard.village_mail.mail.ArenaPost;
@@ -21,6 +22,7 @@ import justfatlard.village_mail.mail.MessageButton;
 import justfatlard.village_mail.mail.PlayerMailStorage;
 import justfatlard.village_mail.mail.VillageBulletin;
 import justfatlard.village_mail.mail.VillageGifts;
+import justfatlard.village_mail.mail.VillageParcels;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -844,11 +846,49 @@ public final class MailScreens {
 		));
 	}
 
+	/** The village here, then the others the player knows, nearest first. */
 	private static List<RecipientEntry> donationEntries(ServerPlayer player, BlockPos pos) {
+		ServerLevel overworld = player.level().getServer().overworld();
+		VillageParcels parcels = VillageParcels.get(player.level().getServer());
+		List<RecipientEntry> entries = new ArrayList<>();
 		UUID here = VillageBuilderIntegration.villageAt(player.level(), pos);
-		if (here == null) return List.of();
-		return List.of(new RecipientEntry(null,
-			Component.translatable("village-mail.screen.recipient_donation").getString(), true, here));
+		if (here != null) {
+			parcels.visit(player.getUUID(), here);
+			entries.add(new RecipientEntry(null,
+				Component.translatable("village-mail.screen.recipient_donation").getString(), true, here));
+		}
+		VillageBuilderIntegration.villages(overworld).entrySet().stream()
+			.filter(village -> !village.getKey().equals(here))
+			.filter(village -> parcels.hasVisited(player.getUUID(), village.getKey())
+				|| VillageQuestsIntegration.knowsVillage(player, village.getValue()))
+			.sorted(java.util.Comparator.comparingDouble(village -> village.getValue().distSqr(pos)))
+			.forEach(village -> entries.add(new RecipientEntry(null,
+				farName(player, pos, village.getValue()), true, village.getKey())));
+		return entries;
+	}
+
+	private static String farName(ServerPlayer player, BlockPos from, BlockPos village) {
+		String name = VillageQuestsIntegration.villageName(village);
+		if (name == null) {
+			name = player.level() == player.level().getServer().overworld() ? wayTo(from, village)
+				: village.getX() + ", " + village.getZ();
+		}
+		return Component.translatable("village-mail.screen.recipient_village", name).getString();
+	}
+
+	private static String wayTo(BlockPos from, BlockPos to) {
+		String[] ways = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+		int way = Math.floorMod(Math.round(net.minecraft.util.Mth.atan2(from.getX() - to.getX(), to.getZ() - from.getZ()) / (Math.PI / 4)), 8);
+		return Math.round(Math.sqrt(from.distSqr(to))) + " m " + ways[way];
+	}
+
+	private static boolean isHere(ServerPlayer player, PublicMailboxSession session, UUID village) {
+		return village.equals(VillageBuilderIntegration.villageAt(player.level(), session.pos));
+	}
+
+	/** Where a village's table stands, or null if it has gone. */
+	private static BlockPos placeOf(ServerPlayer player, UUID village) {
+		return VillageBuilderIntegration.villages(player.level().getServer().overworld()).get(village);
 	}
 
 	private static boolean isDonation(RecipientEntry entry) {
@@ -866,10 +906,16 @@ public final class MailScreens {
 		if (!donating(session)) return "";
 		RecipientEntry selected = session.recipients.get(session.selectedIndex);
 		ItemStack gift = session.container.getItem(0);
-		if (gift.isEmpty()) return Component.translatable("village-mail.screen.gift_none").getString();
+		if (gift.isEmpty()) {
+			BlockPos far = placeOf(player, selected.village());
+			if (far == null || isHere(player, session, selected.village())) return Component.translatable("village-mail.screen.gift_none").getString();
+			int seconds = VillageParcels.journey(player.level(), session.pos, far) / 20;
+			return seconds < 90 ? Component.translatable("village-mail.screen.gift_seconds", seconds).getString()
+				: Component.translatable("village-mail.screen.gift_minutes", Math.round(seconds / 60f)).getString();
+		}
 		if (VillageGifts.isPacked(gift)) return Component.translatable("village-mail.error.donation_packed").getString();
 		if (VillageGifts.isFood(gift)) return Component.translatable("village-mail.screen.gift_food").getString();
-		Component becomes = VillageBuilderIntegration.describeGift(player.level(), selected.village(), gift);
+		Component becomes = VillageBuilderIntegration.describeGift(player.level().getServer().overworld(), selected.village(), gift);
 		return becomes == null ? "" : Component.translatable("village-mail.screen.gift_becomes", becomes).getString();
 	}
 
@@ -909,8 +955,11 @@ public final class MailScreens {
 			return;
 		}
 		if (refusedClosed(player) || refusedOnLoan(player, "village-mail.error.on_loan_send")) return;
-		if (!Main.MAIL_MANAGER.submitDonation(List.of(donation.copy()), player.getUUID(), player.getName().getString(),
-				session.pos, player.level())) {
+		UUID village = session.recipients.get(session.selectedIndex).village();
+		BlockPos place = placeOf(player, village);
+		boolean here = place != null && isHere(player, session, village);
+		if (place == null || here && !Main.MAIL_MANAGER.submitDonation(List.of(donation.copy()), player.getUUID(),
+				player.getName().getString(), session.pos, player.level())) {
 			sendError(player, "village-mail.error.village_gone");
 			return;
 		}
@@ -918,22 +967,16 @@ public final class MailScreens {
 		session.consumed = true;
 
 		MinecraftServer server = player.level().getServer();
-		UUID donorUuid = player.getUUID();
-		Main.MAIL_MANAGER.scheduleDelayed(server, 200 + ThreadLocalRandom.current().nextInt(400), () -> {
-			MailMessage thankYou = new MailMessage.Builder()
-				.sender(null, "The Village")
-				.recipient(donorUuid)
-				.type(MailMessage.MessageType.VILLAGER)
-				.body(Component.translatable("village-mail.delivery.gratitude").getString())
-				.build();
-			PlayerMailStorage.get(server).addMessage(donorUuid, thankYou);
-
-			ServerPlayer onlineDonor = server.getPlayerList().getPlayer(donorUuid);
-			if (onlineDonor != null) {
-				MailHud.updateUnreadCount(onlineDonor);
-			}
-		});
-
+		if (here) {
+			UUID donor = player.getUUID();
+			Main.MAIL_MANAGER.scheduleDelayed(server, 200 + ThreadLocalRandom.current().nextInt(400), () ->
+				VillageGifts.thank(server, donor, Component.translatable("village-mail.delivery.gratitude")));
+		} else {
+			VillageParcels.get(server).send(village, player.getUUID(), donation,
+				VillageParcels.journey(player.level(), session.pos, place));
+			player.sendSystemMessage(Component.translatable("village-mail.feedback.donation_sent", VillageParcels.nameOf(place))
+				.withStyle(ChatFormatting.GREEN), true);
+		}
 		closePublicMailbox(player);
 	}
 

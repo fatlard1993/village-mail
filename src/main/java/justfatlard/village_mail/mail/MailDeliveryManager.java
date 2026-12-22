@@ -117,6 +117,8 @@ public class MailDeliveryManager {
 
 		processDelayedTasks(server);
 
+		VillageParcels.get(server).tick();
+
 		if (server.getTickCount() % 100 == 0) { // Check every 5 seconds
 			processVillagerMail(server);
 		}
