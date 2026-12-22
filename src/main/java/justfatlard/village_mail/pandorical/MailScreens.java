@@ -20,6 +20,7 @@ import justfatlard.village_mail.mail.MailMessage;
 import justfatlard.village_mail.mail.MessageButton;
 import justfatlard.village_mail.mail.PlayerMailStorage;
 import justfatlard.village_mail.mail.VillageBulletin;
+import justfatlard.village_mail.mail.VillageGifts;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -109,7 +110,12 @@ public final class MailScreens {
 
 	public enum ComposeMode { NEW, REPLY, FORWARD }
 
-	private record RecipientEntry(UUID uuid, String name, boolean online) {}
+	/** Who a letter goes to; or, with a village and no uuid, where a donation does. */
+	private record RecipientEntry(UUID uuid, String name, boolean online, UUID village) {
+		RecipientEntry(UUID uuid, String name, boolean online) {
+			this(uuid, name, online, null);
+		}
+	}
 
 	private record MailboxSession(String ownerName, boolean showingRead, int scrollOffset, List<MailMessage> visibleSlice) {}
 
@@ -665,12 +671,12 @@ public final class MailScreens {
 		session.container = new SimpleContainer(1);
 		session.pos = pos;
 		session.recipients = recipientsFor(player);
-		// No donations from a PvP Dimensions arena: the village's stores are the server's, and what
-		// it cannot use comes back as the server's mail, which would carry it out of the arena.
-		if (VillageBuilderIntegration.isAvailable() && session.place.isEmpty()) {
+		// No donations from a PvP Dimensions arena: the villages' stores are the server's, and the
+		// arena's kit would be given away to them.
+		if (session.place.isEmpty()) {
 			// First in the carousel per the owner's call: donation is the
 			// mailbox's headline civic act, person-to-person mail cycles after
-			session.recipients.add(0, donationEntry());
+			session.recipients.addAll(0, donationEntries(player, pos));
 		}
 		session.selectedIndex = 0;
 		session.body = "";
@@ -707,7 +713,14 @@ public final class MailScreens {
 				.bounds(MARGIN, 46, CONTENT_W, 14)
 				.prop(ComponentType.PROP_VALUE, "")
 				.prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(MailMessage.MAX_BODY_LENGTH))
+				.prop(ComponentType.PROP_VISIBLE, String.valueOf(!donating(session)))
 				.prop(ComponentType.PROP_PLACEHOLDER_KEY, "village-mail.screen.message"))
+			.text("gift_note", MARGIN, 44, Map.of(
+				ComponentType.PROP_TEXT, giftText(player, session),
+				ComponentType.PROP_VISIBLE, String.valueOf(donating(session)),
+				ComponentType.PROP_WRAP_WIDTH, String.valueOf(CONTENT_W),
+				ComponentType.PROP_MAX_LINES, "2",
+				ComponentType.PROP_COLOR, INK))
 			.text("attach_label", MARGIN, 68, Map.of(
 				ComponentType.PROP_TEXT, Component.translatable("village-mail.screen.attach").getString(),
 				ComponentType.PROP_COLOR, INK))
@@ -825,25 +838,50 @@ public final class MailScreens {
 			new ComponentUpdate("recipient_name", Map.of(ComponentType.PROP_TEXT, displayName(selected))),
 			new ComponentUpdate("prev_btn", Map.of(ComponentType.PROP_ENABLED, String.valueOf(session.selectedIndex > 0))),
 			new ComponentUpdate("next_btn", Map.of(ComponentType.PROP_ENABLED, String.valueOf(session.selectedIndex < session.recipients.size() - 1))),
+			new ComponentUpdate("body_input", Map.of(ComponentType.PROP_VISIBLE, String.valueOf(!donating(session)))),
+			giftNote(player, session),
 			new ComponentUpdate("send_btn", Map.of(ComponentType.PROP_ENABLED, String.valueOf(publicSendEnabled(session))))
 		));
 	}
 
-	// The village-donation pseudo-recipient is marked by a null uuid; buildRecipients
-	// never emits null uuids, so this cannot collide with a real recipient.
-	private static RecipientEntry donationEntry() {
-		return new RecipientEntry(null,
-			Component.translatable("village-mail.screen.recipient_donation").getString(), true);
+	private static List<RecipientEntry> donationEntries(ServerPlayer player, BlockPos pos) {
+		UUID here = VillageBuilderIntegration.villageAt(player.level(), pos);
+		if (here == null) return List.of();
+		return List.of(new RecipientEntry(null,
+			Component.translatable("village-mail.screen.recipient_donation").getString(), true, here));
 	}
 
 	private static boolean isDonation(RecipientEntry entry) {
-		return entry.uuid() == null;
+		return entry.village() != null;
+	}
+
+	/** What the gift in the slot becomes, shown where the letter would be written, before it is given for good. */
+	private static ComponentUpdate giftNote(ServerPlayer player, PublicMailboxSession session) {
+		return new ComponentUpdate("gift_note", Map.of(
+			ComponentType.PROP_TEXT, giftText(player, session),
+			ComponentType.PROP_VISIBLE, String.valueOf(donating(session))));
+	}
+
+	private static String giftText(ServerPlayer player, PublicMailboxSession session) {
+		if (!donating(session)) return "";
+		RecipientEntry selected = session.recipients.get(session.selectedIndex);
+		ItemStack gift = session.container.getItem(0);
+		if (gift.isEmpty()) return Component.translatable("village-mail.screen.gift_none").getString();
+		if (VillageGifts.isPacked(gift)) return Component.translatable("village-mail.error.donation_packed").getString();
+		if (VillageGifts.isFood(gift)) return Component.translatable("village-mail.screen.gift_food").getString();
+		Component becomes = VillageBuilderIntegration.describeGift(player.level(), selected.village(), gift);
+		return becomes == null ? "" : Component.translatable("village-mail.screen.gift_becomes", becomes).getString();
+	}
+
+	private static boolean donating(PublicMailboxSession session) {
+		return !session.recipients.isEmpty() && isDonation(session.recipients.get(session.selectedIndex));
 	}
 
 	private static boolean publicSendEnabled(PublicMailboxSession session) {
 		if (session.recipients.isEmpty()) return false;
 		RecipientEntry selected = session.recipients.get(session.selectedIndex);
-		return !isDonation(selected) || !session.container.getItem(0).isEmpty();
+		ItemStack gift = session.container.getItem(0);
+		return !isDonation(selected) || !gift.isEmpty() && !VillageGifts.isPacked(gift);
 	}
 
 	private static void updatePublicSendEnabled(ServerPlayer player) {
@@ -852,6 +890,7 @@ public final class MailScreens {
 		String screenId = PandoricalApi.getOpenScreenId(player.getUUID());
 		if (screenId == null) return;
 		PandoricalApi.screens().update(player, screenId, List.of(
+			giftNote(player, session),
 			new ComponentUpdate("send_btn", Map.of(ComponentType.PROP_ENABLED, String.valueOf(publicSendEnabled(session))))
 		));
 	}
@@ -865,15 +904,18 @@ public final class MailScreens {
 			sendError(player, "village-mail.error.no_item");
 			return;
 		}
+		if (VillageGifts.isPacked(donation)) {
+			sendError(player, "village-mail.error.donation_packed");
+			return;
+		}
 		if (refusedClosed(player) || refusedOnLoan(player, "village-mail.error.on_loan_send")) return;
-		ItemStack taken = donation.copy();
+		if (!Main.MAIL_MANAGER.submitDonation(List.of(donation.copy()), player.getUUID(), player.getName().getString(),
+				session.pos, player.level())) {
+			sendError(player, "village-mail.error.village_gone");
+			return;
+		}
 		session.container.setItem(0, ItemStack.EMPTY);
 		session.consumed = true;
-
-		Main.MAIL_MANAGER.submitDonation(List.of(taken), player.getUUID(), player.getName().getString(),
-			session.pos, (ServerLevel) player.level());
-
-		player.sendSystemMessage(Component.translatable("village-mail.feedback.donation_submitted").withStyle(ChatFormatting.GREEN), true);
 
 		MinecraftServer server = player.level().getServer();
 		UUID donorUuid = player.getUUID();

@@ -15,9 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.Ravager;
@@ -44,7 +41,6 @@ import org.slf4j.LoggerFactory;
 
 public class MailDeliveryManager {
 	private static final Logger LOGGER = LoggerFactory.getLogger("village-mail");
-	private final List<DonationSubmission> pendingDonations = new ArrayList<>();
 	private final Map<UUID, ActiveDelivery> activeDeliveries = new HashMap<>();
 
 	/**
@@ -91,34 +87,18 @@ public class MailDeliveryManager {
 		}
 	}
 
-	// Donation submitted by a player via the outbox
-	public static class DonationSubmission {
-		public final List<ItemStack> items;
-		public final UUID senderUuid;
-		public final String senderName;
-		public final BlockPos sourcePos;
-		public final ServerLevel world;
-
-		public DonationSubmission(List<ItemStack> items, UUID senderUuid, String senderName,
-								  BlockPos sourcePos, ServerLevel world) {
-			this.items = items;
-			this.senderUuid = senderUuid;
-			this.senderName = senderName;
-			this.sourcePos = sourcePos;
-			this.world = world;
-		}
-	}
-
 	/**
-	 * Submit a village donation from a player.
+	 * Gives a donation to the village around a place. False, with nothing taken, if no village
+	 * there has a Builder's Table to give it to.
 	 */
-	public void submitDonation(List<ItemStack> items, UUID senderUuid, String senderName,
-							   BlockPos sourcePos, ServerLevel world) {
-		if (items.isEmpty()) return;
-		pendingDonations.add(new DonationSubmission(
-			items, senderUuid, senderName,
-			sourcePos, world
-		));
+	public boolean submitDonation(List<ItemStack> items, UUID senderUuid, String senderName,
+								  BlockPos sourcePos, ServerLevel world) {
+		if (items.isEmpty()) return false;
+		UUID village = VillageBuilderIntegration.villageAt(world, sourcePos);
+		if (village == null || !VillageGifts.give(world, village, sourcePos, items)) return false;
+		ServerPlayer sender = world.getServer().getPlayerList().getPlayer(senderUuid);
+		if (sender != null) VillageQuestsIntegration.processDonationReputation(world, sourcePos, sender, items);
+		return true;
 	}
 
 	/**
@@ -126,7 +106,6 @@ public class MailDeliveryManager {
 	 * world re-entry doesn't carry stale deliveries/tasks from a previous session.
 	 */
 	public void reset() {
-		pendingDonations.clear();
 		activeDeliveries.clear();
 		delayedTasks.clear();
 		lastObituaryTime.clear();
@@ -136,209 +115,12 @@ public class MailDeliveryManager {
 		PlayerMailStorage storage = PlayerMailStorage.get(server);
 		storage.tick();
 
-		processPendingDonations(server);
-
 		processDelayedTasks(server);
 
 		if (server.getTickCount() % 100 == 0) { // Check every 5 seconds
 			processVillagerMail(server);
 		}
 
-	}
-
-	private void processPendingDonations(MinecraftServer server) {
-		if (pendingDonations.isEmpty()) return;
-
-		List<DonationSubmission> toRemove = new ArrayList<>();
-
-		for (DonationSubmission donation : pendingDonations) {
-			deliverToVillage(donation);
-			toRemove.add(donation);
-		}
-
-		pendingDonations.removeAll(toRemove);
-	}
-
-	private void deliverToVillage(DonationSubmission mail) {
-		// Village Builder takes construction materials first; the rest comes back to us.
-		VillageBuilderIntegration.DonationOutcome outcome = VillageBuilderIntegration.processDonation(
-			mail.world, mail.sourcePos, mail.items
-		);
-
-		// Items the village won't accept (e.g. a mis-mailed sword) are our responsibility:
-		// return them to the sender so nothing is silently discarded.
-		returnRejectedItemsToSender(mail, outcome.rejected());
-
-		// Building materials that didn't fit the village's inventory are destroyed by
-		// Village Builder's API path (only a count survives). Tell the sender they were lost.
-		if (outcome.overflowLost() > 0) {
-			notifyOverflowLost(mail, outcome.overflowLost());
-		}
-
-		if (mail.senderUuid != null) {
-			ServerPlayer sender = mail.world.getServer().getPlayerList().getPlayer(mail.senderUuid);
-			if (sender != null) {
-				// Pass all donated items for reputation calculation (not just remaining)
-				VillageQuestsIntegration.processDonationReputation(
-					mail.world, mail.sourcePos, sender, mail.items
-				);
-			}
-		}
-
-		AABB searchBox = new AABB(mail.sourcePos).inflate(32);
-		List<Villager> villagers = mail.world.getEntities(
-				EntityTypeTest.forClass(Villager.class), searchBox, v -> true
-		);
-
-		if (!villagers.isEmpty()) {
-			int totalFoodCount = 0;
-			int buildingMaterialCount = 0;
-			int otherCount = 0;
-
-			// Count all donated items (not just remaining)
-			for (ItemStack item : mail.items) {
-				if (item.has(DataComponents.FOOD)) {
-					totalFoodCount += item.getCount();
-				} else if (item.getItem().builtInRegistryHolder().is(ItemTags.LOGS) ||
-						   item.getItem().builtInRegistryHolder().is(ItemTags.PLANKS)) {
-					buildingMaterialCount += item.getCount();
-				} else {
-					otherCount += item.getCount();
-				}
-			}
-
-			if (totalFoodCount > 0) {
-				distributeFood(villagers, totalFoodCount, mail.world);
-			}
-
-			Component donationText;
-			if (totalFoodCount > 0 && (buildingMaterialCount > 0 || otherCount > 0)) {
-				donationText = Component.translatable("village-mail.delivery.donation_received_mixed",
-					totalFoodCount, buildingMaterialCount, otherCount);
-			} else if (totalFoodCount > 0) {
-				donationText = Component.translatable("village-mail.delivery.donation_received_food", totalFoodCount);
-			} else if (buildingMaterialCount > 0) {
-				donationText = Component.translatable("village-mail.delivery.donation_received_building", buildingMaterialCount);
-			} else {
-				donationText = Component.translatable("village-mail.delivery.donation_received_other", otherCount);
-			}
-
-			final Component finalDonationText = donationText;
-			mail.world.players().forEach(player -> {
-				if (player.blockPosition().closerThan(mail.sourcePos, 64)) {
-					player.sendSystemMessage(finalDonationText.copy().withStyle(ChatFormatting.GREEN), true);
-
-					// Construction status in chat so it doesn't overwrite the actionbar donation text
-					Component constructionStatus = VillageBuilderIntegration.getConstructionStatus(
-						mail.world, mail.sourcePos
-					);
-					if (constructionStatus != null) {
-						player.sendSystemMessage(constructionStatus, false);
-					}
-				}
-			});
-
-			LOGGER.info("Delivered donation to village: {} food, {} building materials, {} other items",
-				totalFoodCount, buildingMaterialCount, otherCount);
-		}
-	}
-
-	/**
-	 * Return items the village rejected (non-building materials) to the sender so
-	 * nothing is silently discarded. Each rejected stack becomes its own mail message
-	 * with a collect-items button (mail supports one attachment per message). If the
-	 * donation had no identifiable sender, the items are dropped at the donation
-	 * location instead of vanishing.
-	 */
-	private void returnRejectedItemsToSender(DonationSubmission mail, List<ItemStack> rejectedItems) {
-		if (rejectedItems == null || rejectedItems.isEmpty()) return;
-
-		MinecraftServer server = mail.world.getServer();
-
-		if (mail.senderUuid == null || server == null) {
-			for (ItemStack stack : rejectedItems) {
-				if (stack != null && !stack.isEmpty()) {
-					Block.popResource(mail.world, mail.sourcePos, stack.copy());
-				}
-			}
-			LOGGER.info("Dropped {} rejected donation item stack(s) at {} (no sender to return to)",
-				rejectedItems.size(), mail.sourcePos);
-			return;
-		}
-
-		String senderName = Component.translatable("village-mail.return.sender").getString();
-		String body = Component.translatable("village-mail.return.rejected_body").getString();
-		int returned = 0;
-		for (ItemStack stack : rejectedItems) {
-			if (stack == null || stack.isEmpty()) continue;
-			justfatlard.village_mail.api.MailApi.sendMessageWithItems(
-				server, mail.senderUuid, senderName, body, stack.copy()
-			);
-			returned++;
-		}
-		if (returned > 0) {
-			LOGGER.info("Returned {} rejected donation item stack(s) to sender {}", returned, mail.senderName);
-		}
-	}
-
-	/**
-	 * Tell the sender that some of their donated building materials didn't fit the
-	 * village inventory and were lost. Village Builder's API path destroys overflow
-	 * items (only a count survives), so we can notify but not return the items.
-	 */
-	private void notifyOverflowLost(DonationSubmission mail, int overflowLost) {
-		MinecraftServer server = mail.world.getServer();
-		if (mail.senderUuid == null || server == null) {
-			LOGGER.warn("{} donated building-material items were lost to village inventory overflow (no sender to notify)",
-				overflowLost);
-			return;
-		}
-		justfatlard.village_mail.api.MailApi.sendMessage(
-			server, mail.senderUuid,
-			Component.translatable("village-mail.return.sender").getString(),
-			Component.translatable("village-mail.return.overflow_body", overflowLost).getString()
-		);
-	}
-
-	/**
-	 * Distribute donated food to villagers to enable breeding.
-	 * Villagers need 12 food points (3 bread = 12 points) to breed.
-	 * Each food item donated converts to 1 bread given to a villager,
-	 * spending from the donated count rather than creating items from nothing.
-	 */
-	private void distributeFood(List<Villager> villagers, int foodCount, ServerLevel world) {
-		if (villagers.isEmpty() || foodCount <= 0) return;
-
-		int breadPerVillager = 3;
-		int villagersToFeed = Math.min(villagers.size(), foodCount / breadPerVillager);
-		int foodRemaining = foodCount;
-
-		int villagersReadyToBreed = 0;
-		for (int i = 0; i < villagersToFeed; i++) {
-			Villager villager = villagers.get(i);
-
-			int toGive = Math.min(breadPerVillager, foodRemaining);
-			for (int j = 0; j < toGive; j++) {
-				villager.getInventory().addItem(new ItemStack(Items.BREAD));
-			}
-			foodRemaining -= toGive;
-
-			villager.setAge(0);
-
-			if (world.getRandom().nextFloat() < 0.5f) {
-				world.sendParticles(
-					ParticleTypes.HEART,
-					villager.getX(), villager.getY() + 1.5, villager.getZ(),
-					1, 0.25, 0.25, 0.25, 0.0
-				);
-			}
-
-			villagersReadyToBreed++;
-		}
-
-		if (villagersReadyToBreed > 0) {
-			LOGGER.info("Made {} villagers ready to breed with donated food ({} items used)", villagersReadyToBreed, foodCount - foodRemaining);
-		}
 	}
 
 	private void processVillagerMail(MinecraftServer server) {

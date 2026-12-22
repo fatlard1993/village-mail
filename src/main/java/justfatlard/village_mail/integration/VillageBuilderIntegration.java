@@ -11,9 +11,10 @@ import net.minecraft.core.BlockPos;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,10 +35,14 @@ public class VillageBuilderIntegration {
 
 	private static boolean reflectionInitialized = false;
 	private static boolean available = false;
+	private static boolean takesGifts = false;
 
 	// VillageBuilderAPI methods
 	private static Method cachedRegisterTemplatePersistentMethod;  // (Identifier, String, Set<VillageNeed>, List<MaterialRequirement>, Set<String>, int)
-	private static Method cachedProcessDonatedMaterialsMethod;     // (ServerLevel, BlockPos, List<ItemStack>) -> DonationResult
+	private static Method cachedVillageAtMethod;                   // (ServerLevel, BlockPos) -> UUID
+	private static Method cachedVillagesMethod;                    // (ServerLevel) -> Map<UUID, BlockPos>
+	private static Method cachedDonateMethod;                      // (ServerLevel, UUID, List<ItemStack>) -> boolean
+	private static Method cachedDescribeGiftMethod;                // (ServerLevel, UUID, ItemStack) -> Component
 	private static Method cachedGetConstructionStatusMethod;       // (ServerLevel, BlockPos) -> Component
 
 	// VillageNeed enum
@@ -77,14 +82,19 @@ public class VillageBuilderIntegration {
 			cachedRegisterTemplatePersistentMethod = apiClass.getMethod("registerTemplatePersistent",
 				Identifier.class, String.class, Set.class, List.class, Set.class, int.class);
 
-			cachedProcessDonatedMaterialsMethod = apiClass.getMethod("processDonatedMaterials",
-				ServerLevel.class, BlockPos.class, List.class);
-
 			cachedGetConstructionStatusMethod = apiClass.getMethod("getConstructionStatus",
 				ServerLevel.class, BlockPos.class);
 
 			available = true;
 			LOGGER.info("Village Builder integration available");
+
+			cachedVillageAtMethod = apiClass.getMethod("villageAt", ServerLevel.class, BlockPos.class);
+			cachedVillagesMethod = apiClass.getMethod("villages", ServerLevel.class);
+			cachedDonateMethod = apiClass.getMethod("donate", ServerLevel.class, UUID.class, List.class);
+			cachedDescribeGiftMethod = apiClass.getMethod("describeGift", ServerLevel.class, UUID.class, ItemStack.class);
+			takesGifts = true;
+		} catch (NoSuchMethodException e) {
+			LOGGER.warn("This Village Builder is too old to be given donations: {}", e.getMessage());
 		} catch (ClassNotFoundException e) {
 			LOGGER.error("Village Builder API not found (wrong version?): {}", e.getMessage());
 		} catch (Exception e) {
@@ -99,7 +109,7 @@ public class VillageBuilderIntegration {
 	 */
 	public static boolean isAvailable() {
 		initReflection();
-		return available;
+		return takesGifts;
 	}
 
 	/**
@@ -165,67 +175,38 @@ public class VillageBuilderIntegration {
 		return type.substring(0, 1).toUpperCase() + type.substring(1);
 	}
 
-	/**
-	 * Outcome of routing a donation through Village Builder.
-	 *
-	 * @param rejected     non-building-material items the village won't accept; the
-	 *                     recoverable ItemStacks the caller must return to the sender.
-	 * @param overflowLost count of building-material items that were accepted in
-	 *                     principle but did not fit the village's 27-slot inventory.
-	 *                     Village Builder's API path destroys these silently (only a
-	 *                     count survives, not the item objects), so the caller can only
-	 *                     surface the count to the sender, not the items themselves.
-	 */
-	public record DonationOutcome(List<ItemStack> rejected, int overflowLost) {}
+	/** The village a place belongs to, or null if none there has a Builder's Table. */
+	public static UUID villageAt(ServerLevel world, BlockPos pos) {
+		return isAvailable() ? (UUID) call(cachedVillageAtMethod, world, pos) : null;
+	}
 
-	/**
-	 * Process donated items through the Village Builder system.
-	 * Items needed for construction are accepted; the rest are returned as
-	 * {@link DonationOutcome#rejected()}. Building materials that don't fit the
-	 * village inventory are reported as {@link DonationOutcome#overflowLost()}, the
-	 * caller must surface that count so the sender is told their materials were lost
-	 * (see village-builder INTEGRATION_EXAMPLE.md: API-path overflow is silently
-	 * destroyed, not dropped as entities).
-	 */
-	public static DonationOutcome processDonation(ServerLevel world, BlockPos donationPos, List<ItemStack> donatedItems) {
-		initReflection();
-		if (!available) {
-			return new DonationOutcome(donatedItems, 0);
-		}
+	/** Every village with a Builder's Table in this world, loaded or not, and where its table stands. */
+	@SuppressWarnings("unchecked")
+	public static Map<UUID, BlockPos> villages(ServerLevel world) {
+		Object villages = isAvailable() ? call(cachedVillagesMethod, world) : null;
+		return villages != null ? (Map<UUID, BlockPos>) villages : Map.of();
+	}
 
+	public static boolean villageStands(ServerLevel world, UUID village) {
+		return villages(world).containsKey(village);
+	}
+
+	/** Gives items to a village, which keeps all of them. False, with nothing taken, if it is gone. */
+	public static boolean donate(ServerLevel world, UUID village, List<ItemStack> items) {
+		return isAvailable() && Boolean.TRUE.equals(call(cachedDonateMethod, world, village, items));
+	}
+
+	/** What a village would make of a gift, or null if it is gone. */
+	public static Component describeGift(ServerLevel world, UUID village, ItemStack gift) {
+		return isAvailable() ? (Component) call(cachedDescribeGiftMethod, world, village, gift) : null;
+	}
+
+	private static Object call(Method method, Object... arguments) {
 		try {
-			Object donationResult = cachedProcessDonatedMaterialsMethod.invoke(null,
-				world, donationPos, donatedItems);
-
-			if (donationResult == null) {
-				return new DonationOutcome(donatedItems, 0);
-			}
-
-			// DonationResult record: accepted(), rejected() -> List<ItemStack>; overflowLost() -> int
-			Method acceptedMethod = donationResult.getClass().getMethod("accepted");
-			Method rejectedMethod = donationResult.getClass().getMethod("rejected");
-			Method overflowLostMethod = donationResult.getClass().getMethod("overflowLost");
-
-			@SuppressWarnings("unchecked")
-			List<ItemStack> accepted = (List<ItemStack>) acceptedMethod.invoke(donationResult);
-			@SuppressWarnings("unchecked")
-			List<ItemStack> rejected = (List<ItemStack>) rejectedMethod.invoke(donationResult);
-			int overflowLost = (int) overflowLostMethod.invoke(donationResult);
-
-			if (accepted != null && !accepted.isEmpty()) {
-				int totalAccepted = accepted.stream().mapToInt(ItemStack::getCount).sum();
-				LOGGER.info("Village Builder accepted {} items for construction", totalAccepted);
-			}
-
-			if (overflowLost > 0) {
-				LOGGER.warn("Village Builder reported {} donated building-material items lost to inventory overflow", overflowLost);
-			}
-
-			return new DonationOutcome(rejected != null ? rejected : new ArrayList<>(), overflowLost);
-
+			return method.invoke(null, arguments);
 		} catch (Exception e) {
-			LOGGER.error("Failed to process donation through Village Builder: {}", e.getMessage());
-			return new DonationOutcome(donatedItems, 0);
+			LOGGER.error("Village Builder's {} failed", method.getName(), e);
+			return null;
 		}
 	}
 
