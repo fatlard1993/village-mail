@@ -3,10 +3,8 @@ package justfatlard.village_mail.integration;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
@@ -370,90 +368,40 @@ public class VillageQuestsIntegration {
         }
     }
 
-    /**
-     * Process reputation increase for a village donation; rarer items give more.
-     */
-    public static void processDonationReputation(ServerLevel world, BlockPos donationPos,
-                                                 ServerPlayer donor, List<ItemStack> donatedItems) {
-        if (!isVillageQuestsLoaded() || donatedItems.isEmpty()) {
-            return;
-        }
+    /** The most one gift earns, however much is in it. */
+    private static final int MOST_PER_GIFT = 50;
+    /** What each of a thing is worth, in standing, for a village to remark on it. */
+    private static final double RARE = 5;
 
+    /**
+     * Thanks a player for a gift with standing in the village at a place: what taking the same
+     * things out of its Builder's Table costs, rounded down, so giving them back never gains any.
+     */
+    public static void processDonationReputation(ServerLevel world, BlockPos village,
+                                                 ServerPlayer donor, List<ItemStack> gift) {
+        if (!isVillageQuestsLoaded() || gift.isEmpty()) return;
         initReflection();
-        if (!reflectionAvailable) {
-            return;
-        }
+        if (!reflectionAvailable) return;
 
         try {
-            int totalReputation = 0;
-            int foodCount = 0;
-            int rareCount = 0;
-            int buildingMaterialCount = 0;
-
-            for (ItemStack stack : donatedItems) {
+            double earned = 0;
+            boolean rare = false;
+            for (ItemStack stack : gift) {
                 if (stack.isEmpty()) continue;
-
-                int count = stack.getCount();
-                Item item = stack.getItem();
-
-                if (stack.has(net.minecraft.core.component.DataComponents.FOOD)) {
-                    foodCount += count;
-                    totalReputation += count * 1;
-                }
-                else if (item == Items.DIAMOND || item == Items.EMERALD) {
-                    rareCount += count;
-                    totalReputation += count * 10;
-                }
-                else if (item == Items.GOLD_INGOT || item == Items.IRON_INGOT) {
-                    rareCount += count;
-                    totalReputation += count * 5;
-                }
-                else if (item == Items.NETHERITE_INGOT) {
-                    rareCount += count;
-                    totalReputation += count * 20;
-                }
-                else if (item == Items.ENCHANTED_BOOK || item == Items.TOTEM_OF_UNDYING) {
-                    rareCount += count;
-                    totalReputation += count * 15;
-                }
-                else if (stack.getItem().builtInRegistryHolder().is(ItemTags.LOGS) || stack.getItem().builtInRegistryHolder().is(ItemTags.PLANKS) ||
-                         stack.getItem().builtInRegistryHolder().is(ItemTags.STONE_TOOL_MATERIALS) || item == Items.COBBLESTONE) {
-                    buildingMaterialCount += count;
-                    totalReputation += count * 2;
-                }
-                else if (stack.has(net.minecraft.core.component.DataComponents.TOOL) || item == Items.IRON_PICKAXE ||
-                         item == Items.IRON_AXE || item == Items.IRON_SHOVEL) {
-                    totalReputation += 8;
-                }
-                else {
-                    totalReputation += count * 1;
-                }
+                double standing = VillageBuilderIntegration.standingFor(stack);
+                earned += standing;
+                rare |= standing / stack.getCount() >= RARE;
             }
+            // A hair over, since thirds and ninths of a point do not add up exactly.
+            int reputation = (int) Math.min(MOST_PER_GIFT, Math.floor(earned + 1e-9));
+            if (reputation <= 0) return;
 
-            if (totalReputation > 0) {
-                // Cap per donation to prevent reputation farming
-                totalReputation = Math.min(totalReputation, 50);
-
-                cachedModifyReputationMethod.invoke(null, donor, donationPos, totalReputation, "donation");
-
-                String details = String.format("Donated %d items to the village", donatedItems.size());
-                cachedRecordActionMethod.invoke(null, donor, cachedGiftGivenAction, donationPos, details);
-
-                if (rareCount > 0) {
-                    donor.sendSystemMessage(
-                        Component.translatable("village-mail.quest.donation.rare")
-                            .withStyle(ChatFormatting.GREEN),
-                        false);
-                } else {
-                    donor.sendSystemMessage(
-                        Component.translatable("village-mail.quest.donation.normal")
-                            .withStyle(ChatFormatting.GREEN),
-                        false);
-                }
-
-                LOGGER.info("{} donated {} items, earned {} reputation",
-                    donor.getName().getString(), donatedItems.size(), totalReputation);
-            }
+            cachedModifyReputationMethod.invoke(null, donor, village, reputation, "donation");
+            cachedRecordActionMethod.invoke(null, donor, cachedGiftGivenAction, village,
+                String.format("Donated %d items to the village", gift.size()));
+            donor.sendSystemMessage(Component.translatable(rare ? "village-mail.quest.donation.rare" : "village-mail.quest.donation.normal")
+                .withStyle(ChatFormatting.GREEN), false);
+            LOGGER.info("{} donated {} items, earned {} reputation", donor.getName().getString(), gift.size(), reputation);
         } catch (Exception e) {
             LOGGER.error("Failed to process donation reputation: {}", e.getMessage(), e);
         }

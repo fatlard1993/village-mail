@@ -43,6 +43,7 @@ public class VillageBuilderIntegration {
 	private static Method cachedVillagesMethod;                    // (ServerLevel) -> Map<UUID, BlockPos>
 	private static Method cachedDonateMethod;                      // (ServerLevel, UUID, List<ItemStack>) -> boolean
 	private static Method cachedDescribeGiftMethod;                // (ServerLevel, UUID, ItemStack) -> Component
+	private static Method cachedStandingForMethod;                 // (ItemStack) -> double
 	private static Method cachedGetConstructionStatusMethod;       // (ServerLevel, BlockPos) -> Component
 
 	// VillageNeed enum
@@ -92,6 +93,7 @@ public class VillageBuilderIntegration {
 			cachedVillagesMethod = apiClass.getMethod("villages", ServerLevel.class);
 			cachedDonateMethod = apiClass.getMethod("donate", ServerLevel.class, UUID.class, List.class);
 			cachedDescribeGiftMethod = apiClass.getMethod("describeGift", ServerLevel.class, UUID.class, ItemStack.class);
+			cachedStandingForMethod = apiClass.getMethod("standingFor", ItemStack.class);
 			takesGifts = true;
 		} catch (NoSuchMethodException e) {
 			LOGGER.warn("This Village Builder is too old to be given donations: {}", e.getMessage());
@@ -199,6 +201,11 @@ public class VillageBuilderIntegration {
 	/** What a village would make of a gift, or null if it is gone. */
 	public static Component describeGift(ServerLevel world, UUID village, ItemStack gift) {
 		return isAvailable() ? (Component) call(cachedDescribeGiftMethod, world, village, gift) : null;
+	}
+
+	/** The village standing a gift is good for, which is what taking it out of a Builder's Table costs. */
+	public static double standingFor(ItemStack gift) {
+		return isAvailable() && call(cachedStandingForMethod, gift) instanceof Double standing ? standing : 0;
 	}
 
 	private static Object call(Method method, Object... arguments) {

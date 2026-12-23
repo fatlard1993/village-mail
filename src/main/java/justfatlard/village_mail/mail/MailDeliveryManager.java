@@ -97,7 +97,9 @@ public class MailDeliveryManager {
 		UUID village = VillageBuilderIntegration.villageAt(world, sourcePos);
 		if (village == null || !VillageGifts.give(world, village, sourcePos, items)) return false;
 		ServerPlayer sender = world.getServer().getPlayerList().getPlayer(senderUuid);
-		if (sender != null) VillageQuestsIntegration.processDonationReputation(world, sourcePos, sender, items);
+		// With the village its table stands in, which is the one that taking the gift out again is charged to.
+		BlockPos table = VillageBuilderIntegration.villages(world).get(village);
+		if (sender != null && table != null) VillageQuestsIntegration.processDonationReputation(world, table, sender, items);
 		return true;
 	}
 

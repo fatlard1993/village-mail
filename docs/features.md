@@ -14,6 +14,6 @@
 - **Guess who**: PvP Dimensions' guessing game can draw the personal mailbox as one of its suspects
 - **A mailbox holds 100 letters**: past that the oldest read ones go first. Letters with an item still in them are kept past 100, up to 200, where the oldest go even with their items
 - **Post offices**: most villages of any size generate with a post office and its public mailbox
-- **With [Village Quests](https://github.com/fatlard1993/village-quests)**: quest offers and reputation-driven consequences can arrive by mail, donations earn reputation with the village they go to, and the Mail Person gains dialogue
+- **With [Village Quests](https://github.com/fatlard1993/village-quests)**: quest offers and reputation-driven consequences can arrive by mail, donations earn reputation with the village they go to (up to 50 each, and no more than taking the same things out of its Builder's Table costs), and the Mail Person gains dialogue
 - **With [Village Builder](https://github.com/fatlard1993/village-builder)**: post office structures register into Village Builder's build pools, and construction milestones can notify mailbox-owning players
 - **With [Minicraft](https://github.com/fatlard1993/minicraft)**: a post office generated with Minicraft installed has a miniature mailbox in place of one of its two potted plants, and a mailbox and a pile of parcels turn up in Minicraft's dream as miniatures to find
