@@ -5,6 +5,11 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.14": [
+      "A village donation is kept and counted once: nothing comes back after earning reputation, food eaten is not also returned, and the mailbox shows what a gift becomes before you send it.",
+      "Donations can go to any village you know from any public mailbox, and take longer the farther they travel.",
+      "A gift to a village earns what taking it out of its Builder's Table costs, so stores can't be taken and given back for standing."
+    ],
     "1.1.9": [
       "Letters and parcels no longer reach someone still waiting at the gate or in a sealed world: they wait at the post until the person is free, and nothing is posted or collected from there.",
       "Nothing is posted out of or collected into gear that isn't yours, like an arena loadout or a lesson's props; a letter with nothing attached still goes."
