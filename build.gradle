@@ -48,8 +48,8 @@ dependencies {
 
 	// Donations go through Village Builder to a village whose regard Village Quests keeps, so the game
 	// tests load both; the mod still only suggests them. Resolved by the version each declares, since
-	// build/libs keeps old jars. Each path in full: the release job clones the neighbors it finds
-	// written as ../name in this file.
+	// build/libs keeps old jars. Each path in full: the release job reads this file for the
+	// neighbors to clone, and cannot follow a variable.
 	["village-builder": "../village-builder/gradle.properties",
 	 "village-quests": "../village-quests/gradle.properties"].each { sibling, properties ->
 		def version = new Properties().with {
