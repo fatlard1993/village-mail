@@ -189,15 +189,8 @@ public class VillageQuestsIntegration {
         });
 
         // --- "I'd like to send a package" (reputation >= 10) ---
-        Object sendPackageHandler = createDialogueHandler((villager, player, optionId) -> {
-            if (player.getInventory().contains(new ItemStack(Items.PAPER))) {
-                return Component.translatable("village-mail.quest.send_package.has_paper")
-                    .withStyle(ChatFormatting.YELLOW);
-            } else {
-                return Component.translatable("village-mail.quest.send_package.no_paper")
-                    .withStyle(ChatFormatting.RED);
-            }
-        });
+        Object sendPackageHandler = createDialogueHandler((villager, player, optionId) ->
+            Component.translatable("village-mail.quest.send_package.how").withStyle(ChatFormatting.YELLOW));
 
         // --- "How's the mail route today?" (reputation >= 25) ---
         // Literal strings by design: randomized NPC personality lines, not UI chrome.
