@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import justfatlard.village_mail.api.MailApi;
 import justfatlard.village_mail.integration.VillageBuilderIntegration;
 import justfatlard.village_mail.integration.VillageQuestsIntegration;
@@ -54,6 +55,8 @@ public final class VillageParcels {
 	private final List<Parcel> parcels = new ArrayList<>();
 	private final List<Owed> owed = new ArrayList<>();
 	private final Map<UUID, Set<UUID>> visited = new HashMap<>();
+	/** Saved ones that cannot be read here, such as a gift from a mod that is missing: saved again as they were. */
+	private final List<CompoundTag> unreadParcels = new ArrayList<>(), unreadOwed = new ArrayList<>();
 	private CompletableFuture<Void> writing = CompletableFuture.completedFuture(null);
 
 	private record Parcel(UUID village, UUID sender, ItemStack gift, long due) {}
@@ -166,6 +169,7 @@ public final class VillageParcels {
 			tag.putLong("Due", parcel.due());
 			parcelTags.add(tag);
 		}
+		parcelTags.addAll(unreadParcels);
 		root.put("Parcels", parcelTags);
 		ListTag owedTags = new ListTag();
 		for (Owed one : owed) {
@@ -175,6 +179,7 @@ public final class VillageParcels {
 			tag.store("Gift", ItemStack.CODEC, ops, one.gift());
 			owedTags.add(tag);
 		}
+		owedTags.addAll(unreadOwed);
 		root.put("Owed", owedTags);
 		ListTag visitedTags = new ListTag();
 		visited.forEach((player, villages) -> {
@@ -210,10 +215,10 @@ public final class VillageParcels {
 		try {
 			RegistryOps<Tag> ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
 			CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-			root.getListOrEmpty("Parcels").compoundStream().forEach(tag -> parcels.add(new Parcel(
+			readEach(root, "Parcels", unreadParcels, tag -> parcels.add(new Parcel(
 				tag.read("Village", UUIDUtil.CODEC).orElseThrow(), tag.read("Sender", UUIDUtil.CODEC).orElseThrow(),
 				tag.read("Gift", ItemStack.CODEC, ops).orElseThrow(), tag.getLongOr("Due", 0L))));
-			root.getListOrEmpty("Owed").compoundStream().forEach(tag -> owed.add(new Owed(
+			readEach(root, "Owed", unreadOwed, tag -> owed.add(new Owed(
 				tag.read("Player", UUIDUtil.CODEC).orElseThrow(), tag.read("Village", BlockPos.CODEC).orElseThrow(),
 				tag.read("Gift", ItemStack.CODEC, ops).orElseThrow())));
 			root.getListOrEmpty("Visited").compoundStream().forEach(tag -> visited.put(
@@ -223,6 +228,18 @@ public final class VillageParcels {
 			LOGGER.error("Failed to load village parcels", e);
 			keepAside(file);
 		}
+	}
+
+	/** One that will not read is put by rather than taking the rest with it. */
+	private static void readEach(CompoundTag root, String key, List<CompoundTag> unread, Consumer<CompoundTag> read) {
+		root.getListOrEmpty(key).compoundStream().forEach(tag -> {
+			try {
+				read.accept(tag);
+			} catch (RuntimeException e) {
+				LOGGER.warn("One of {} cannot be read, and is kept as it is: {}", key, tag, e);
+				unread.add(tag);
+			}
+		});
 	}
 
 	/** The next save would replace a file that could not be read, gifts and all. */

@@ -24,7 +24,8 @@
 			"justfatlard.village_mail.gametest.LettersGiveWhatTheyHold",
 			"justfatlard.village_mail.gametest.MailCarriersAreHired",
 			"justfatlard.village_mail.gametest.NoticesFitTheScreen",
-			"justfatlard.village_mail.gametest.OldLettersGo"
+			"justfatlard.village_mail.gametest.OldLettersGo",
+			"justfatlard.village_mail.gametest.OneGiftUnread"
 		]
 	},
 	"depends": {
