@@ -5,6 +5,10 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.15": [
+      "Anything sent in a letter can be taken out of it, whoever wrote it, and deleting a letter never loses what is in it.",
+      "A letter's window grows with the letter, so a long one written in paragraphs is read whole."
+    ],
     "1.1.14": [
       "A village donation is kept and counted once: nothing comes back after earning reputation, food eaten is not also returned, and the mailbox shows what a gift becomes before you send it.",
       "Donations can go to any village you know from any public mailbox, and take longer the farther they travel.",
