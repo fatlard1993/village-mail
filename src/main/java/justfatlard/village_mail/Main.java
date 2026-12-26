@@ -159,7 +159,7 @@ public class Main implements ModInitializer {
 			PUBLIC_MAILBOX_POI_KEY,
 			ImmutableSet.copyOf(PUBLIC_MAILBOX_BLOCK.getStateDefinition().getPossibleStates()),
 			1,  // ticket count (villagers that can use it)
-			48  // search distance (same as vanilla workstations)
+			1   // how near counts as having walked to it, not how far off it is looked for
 		).value();
 		LOGGER.info("Registered POI: " + PUBLIC_MAILBOX_ID);
 
