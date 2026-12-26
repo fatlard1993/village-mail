@@ -1,6 +1,5 @@
 package justfatlard.village_mail.integration;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
@@ -36,8 +35,8 @@ public class VillageQuestsIntegration {
     private static boolean isLoaded = false;
 
 
-    // Session-side dedup for the confession arc; VillagerMemory (if present) persists it across restarts
-    private static final java.util.Set<UUID> DEEP_ARC_DELIVERED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** On the player and not the villager, so each player hears it told once, and it is still told after a restart. */
+    private static final String TOLD_OF_THE_LETTER = "village-mail.told_of_the_letter";
     private static boolean reflectionInitialized = false;
     private static boolean reflectionAvailable = false;
 
@@ -63,7 +62,6 @@ public class VillageQuestsIntegration {
 
     // VillagerMemory (optional: persistent tracking across restarts)
     private static Method cachedRecordMemoryMethod;   // static: (UUID, MemoryType) -> void
-    private static Method cachedHasMemoryMethod;       // static: (UUID, MemoryType) -> boolean
     private static Object cachedSecretKeptEnum;        // MemoryType.SECRET_KEPT
 
     /**
@@ -119,7 +117,6 @@ public class VillageQuestsIntegration {
             Class<?> villagerMemoryClass = Class.forName("justfatlard.village_quests.quest.VillagerMemory");
             Class<?> memoryTypeEnum = Class.forName("justfatlard.village_quests.quest.VillagerMemory$MemoryType");
             cachedRecordMemoryMethod = villagerMemoryClass.getMethod("recordMemory", UUID.class, memoryTypeEnum);
-            cachedHasMemoryMethod = villagerMemoryClass.getMethod("hasMemory", UUID.class, memoryTypeEnum);
             cachedSecretKeptEnum = Enum.valueOf((Class<Enum>) memoryTypeEnum, "SECRET_KEPT");
             LOGGER.debug("VillagerMemory reflection available; deep confession will persist across restarts");
         } catch (Exception e) {
@@ -136,7 +133,6 @@ public class VillageQuestsIntegration {
             initReflection();
             if (reflectionAvailable) {
                 // Session-side: a singleplayer world after this one runs in the same JVM.
-                ServerLifecycleEvents.SERVER_STOPPED.register(server -> DEEP_ARC_DELIVERED.clear());
                 registerQuestsAndDialogues();
                 LOGGER.info("Village Quests integration enabled!");
             }
@@ -198,32 +194,32 @@ public class VillageQuestsIntegration {
         Object mailRouteHandler = createDialogueHandler((villager, player, optionId) -> {
             if (villager.level() instanceof ServerLevel sw) {
                 long timeOfDay = sw.getGameTime() % 24000;
-                if (sw.isThundering()) return Component.literal("Not going out in that. Letters can wait.").withStyle(ChatFormatting.YELLOW);
-                if (sw.isRaining()) return Component.literal("Wrapped everything in leather today. Still damp.").withStyle(ChatFormatting.WHITE);
-                if (timeOfDay >= 13000) return Component.literal("Last delivery was after dark. Don't recommend it.").withStyle(ChatFormatting.GRAY);
-                if (timeOfDay < 4000) return Component.literal("Good road today. Made all my stops before noon.").withStyle(ChatFormatting.WHITE);
+                if (sw.isThundering()) return Component.literal("I'm not going out in that storm! The letters can wait.").withStyle(ChatFormatting.YELLOW);
+                if (sw.isRaining()) return Component.literal("It's so wet today! I wrapped all the letters in leather.").withStyle(ChatFormatting.WHITE);
+                if (timeOfDay >= 13000) return Component.literal("I finished after dark today. There were zombies everywhere!").withStyle(ChatFormatting.GRAY);
+                if (timeOfDay < 4000) return Component.literal("It's a lovely morning for delivering letters!").withStyle(ChatFormatting.WHITE);
 
                 // Biome flavor, 40% chance
                 if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.40) {
                     String biomePath = sw.getBiome(villager.blockPosition()).unwrapKey()
                         .map(k -> k.identifier().getPath()).orElse("");
-                    if (biomePath.contains("desert")) return Component.literal("Sand gets into the letters. I wrap them twice now.").withStyle(ChatFormatting.WHITE);
+                    if (biomePath.contains("desert")) return Component.literal("The sand gets into all the letters here! I have to wrap them twice.").withStyle(ChatFormatting.WHITE);
                     if (biomePath.contains("taiga") || biomePath.contains("snowy") || biomePath.contains("ice"))
-                        return Component.literal("The ink freezes on the road. I keep the letters inside my coat.").withStyle(ChatFormatting.WHITE);
+                        return Component.literal("It's so cold that the ink freezes! I keep the letters inside my coat.").withStyle(ChatFormatting.WHITE);
                     if (biomePath.contains("jungle") || biomePath.contains("bamboo"))
-                        return Component.literal("The humidity curls the paper. Half the addresses are unreadable.").withStyle(ChatFormatting.WHITE);
+                        return Component.literal("It's so damp in the jungle that the paper goes curly.").withStyle(ChatFormatting.WHITE);
                     if (biomePath.contains("swamp") || biomePath.contains("mangrove"))
-                        return Component.literal("Mud season. Lost a whole satchel in the bog last week.").withStyle(ChatFormatting.WHITE);
+                        return Component.literal("I dropped a letter in the swamp last week. I had to write to say sorry!").withStyle(ChatFormatting.WHITE);
                 }
             }
             String[] responses = {
-                "Busy as always. Dogs chased me twice today.",
-                "Pretty quiet. Only had to dodge one zombie.",
-                "The road to the next village is getting rough.",
-                "Saw some pillagers near the eastern route. Took the long way back.",
-                "Found a letter on the ground halfway between here and the ridge. Seal was broken. Wind, probably.",
-                "Village to the east hasn't sent anything in days. Used to be regular.",
-                "Someone's been leaving bread by the road marker. Every morning. I don't ask."
+                "I've been so busy today! A wolf chased me twice.",
+                "It's been quiet today. I only met one zombie.",
+                "My feet hurt! I've been walking since sunrise.",
+                "I always look out for pillagers when I'm walking between villages.",
+                "The wind blew a letter out of my hand today. I had to chase it!",
+                "I haven't had many letters to carry this week. Why don't you write one?",
+                "Somebody left some bread by a mailbox for me this morning. That was so kind!"
             };
             return Component.literal(responses[(int)(java.util.concurrent.ThreadLocalRandom.current().nextDouble() * responses.length)])
                 .withStyle(ChatFormatting.WHITE);
@@ -232,12 +228,12 @@ public class VillageQuestsIntegration {
         // --- "You ever get tired of carrying other people's words?" (reputation >= 50) ---
         Object weightOfMailHandler = createDialogueHandler((villager, player, optionId) -> {
             String[] responses = {
-                "You carry a letter long enough, you start to feel what's inside. Even sealed.",
-                "Delivered a letter once to someone who'd already left. Three days gone. Left it on the step. It's still there.",
-                "People write things they'd never say to your face. I don't read them. But you can tell.",
-                "There's a letter in the post office that's been there since before I started. Addressed. Sealed. Never sent.",
-                "The worst ones are the ones that come back. Address doesn't exist anymore.",
-                "Sometimes I stand at a door and I know -- before I knock -- that the news is bad. The letter tells you, somehow."
+                "I like carrying letters. Everybody's so happy when they get one!",
+                "I once took a letter to somebody who'd moved away. I had to bring it all the way back.",
+                "I never read the letters. But sometimes I can tell when it's a love letter!",
+                "I once found a letter at the bottom of my bag that was a month late. I felt terrible!",
+                "I don't like bringing letters back. It means that nobody was there to read them.",
+                "Sometimes people cry when they read a letter. I always stay with them for a bit."
             };
             return Component.literal(responses[(int)(java.util.concurrent.ThreadLocalRandom.current().nextDouble() * responses.length)])
                 .withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
@@ -246,14 +242,14 @@ public class VillageQuestsIntegration {
         // --- Route gossip (rep 10+) ---
         Object routeGossipHandler = createDialogueHandler((villager, player, optionId) -> {
             String[] gossip = {
-                "The village to the east has been quiet. Too quiet, if you ask me.",
-                "Saw smoke from a campfire past the ridge. Nobody lives out there.",
-                "The roads are getting worse. Nobody's maintaining them.",
-                "Ran into a trader heading south. Said things are rough everywhere.",
-                "The farmer near the crossroads stopped waving at me last week. Don't know what that's about.",
-                "Heard there was a raid two villages over. They're rebuilding.",
-                "Someone left a lantern by the road. Still lit. Nobody claims it.",
-                "The bridge is holding but I wouldn't trust it with a cart.",
+                "Everybody asks me for news! I'm the only one here who goes anywhere.",
+                "I saw somebody's campfire last night, a long way from any village.",
+                "I wish somebody would put more torches along the paths. It's dark out there!",
+                "I met a wandering trader on my way here. One of the llamas spat at me!",
+                "A farmer gave me a carrot this morning. I ate it on the way.",
+                "I heard that another village was raided by pillagers. I hope they're all right.",
+                "I walked past an old ruined portal today. I didn't stop!",
+                "I got my feet wet crossing a river today. I need a boat!",
             };
             return Component.literal(gossip[java.util.concurrent.ThreadLocalRandom.current().nextInt(gossip.length)])
                 .withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
@@ -261,26 +257,17 @@ public class VillageQuestsIntegration {
 
         // --- Deep confession arc (rep 75+, once per player, persists across restarts) ---
         Object deepConfessionHandler = createDialogueHandler((villager, player, optionId) -> {
-            UUID pid = player.getUUID();
             UUID vid = villager.getUUID();
 
-            // Persistent memory outranks the session set: another session may have delivered it
-            if (!DEEP_ARC_DELIVERED.contains(pid) && cachedHasMemoryMethod != null && cachedSecretKeptEnum != null) {
-                try {
-                    boolean persisted = (boolean) cachedHasMemoryMethod.invoke(null, vid, cachedSecretKeptEnum);
-                    if (persisted) DEEP_ARC_DELIVERED.add(pid);
-                } catch (Exception ignored) {}
-            }
-
-            if (DEEP_ARC_DELIVERED.add(pid)) {
+            if (player.addTag(TOLD_OF_THE_LETTER)) {
                 // First time: the confession. Persist it.
                 if (cachedRecordMemoryMethod != null && cachedSecretKeptEnum != null) {
                     try { cachedRecordMemoryMethod.invoke(null, vid, cachedSecretKeptEnum); } catch (Exception ignored) {}
                 }
-                return Component.literal("I read one. Once. Years ago. A love letter. Wasn't for me. I delivered it like nothing happened. But I remember every word.")
+                return Component.literal("Can I tell you a secret? I opened somebody's letter once, years ago. It was a love letter. I closed it up again and delivered it, and I never told anybody.")
                     .withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
             } else {
-                return Component.literal("I told you about the letter. I still think about it sometimes.")
+                return Component.literal("Please don't tell anybody that I opened that letter! I've never done it again.")
                     .withStyle(ChatFormatting.GRAY);
             }
         });
