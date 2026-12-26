@@ -93,6 +93,8 @@ public final class MailScreens {
 	private static final int ROW_PITCH = 22;
 	private static final int ROW_W = CONTENT_W - 20;
 	private static final int DETAIL_H = 184;
+	private static final int LETTER_TOP = 66;
+	private static final int BUTTON_ROW_H = 22;
 	private static final int BULLETIN_H = 178;
 	// The player's inventory keeps vanilla's own spacing: 3x9 grid, hotbar 58 below it,
 	// 8px of panel under that. Compose and the public mailbox are the same kind of
@@ -373,10 +375,12 @@ public final class MailScreens {
 	}
 
 	private static void renderDetail(ServerPlayer player, MailMessage message) {
+		List<MessageButton> buttons = buttonsOn(message);
+		int height = DETAIL_H;
 		ScreenBuilder b = new ScreenBuilder(SCREEN_DETAIL)
-			.size(SCREEN_W, DETAIL_H)
+			.size(SCREEN_W, height)
 			.title(Component.translatable("village-mail.screen.message_title").getString())
-			.panel("bg", 0, 0, SCREEN_W, DETAIL_H, PANEL)
+			.panel("bg", 0, 0, SCREEN_W, height, PANEL)
 			.button("back", MARGIN, TITLE_Y - 2, 46, 16, Map.of(ComponentType.PROP_LABEL_KEY, "village-mail.screen.back"))
 			.button("delete", RIGHT - 46, TITLE_Y - 2, 46, 16, Map.of(ComponentType.PROP_LABEL_KEY, "village-mail.screen.delete"));
 
@@ -406,7 +410,7 @@ public final class MailScreens {
 			b.text("attach_info", MARGIN, 52, Map.of(ComponentType.PROP_TEXT, attachText, ComponentType.PROP_COLOR, attachColor));
 		}
 
-		b.text("body", MARGIN, 66, Map.of(
+		b.text("body", MARGIN, LETTER_TOP, Map.of(
 			ComponentType.PROP_TEXT, message.getBody(),
 			ComponentType.PROP_COLOR, INK_BODY,
 			ComponentType.PROP_WRAP_WIDTH, String.valueOf(CONTENT_W),
@@ -414,12 +418,9 @@ public final class MailScreens {
 		));
 
 		int buttonX = MARGIN;
-		int buttonY = DETAIL_H - 24;
+		int buttonY = height - 24;
 		int buttonWidth = 76;
-		for (MessageButton button : message.getButtons()) {
-			if (button.getType() == MessageButton.ButtonType.COLLECT_ITEMS && message.isItemsCollected()) continue;
-			if (button.getType() == MessageButton.ButtonType.REPLY && message.getSenderUuid() == null) continue;
-
+		for (MessageButton button : buttons) {
 			String label = button.getType() == MessageButton.ButtonType.CUSTOM
 				? button.getLabel()
 				: Component.translatable(button.getLabel()).getString();
@@ -429,11 +430,25 @@ public final class MailScreens {
 			buttonX += buttonWidth + 4;
 			if (buttonX + buttonWidth > RIGHT) {
 				buttonX = MARGIN;
-				buttonY -= 22;
+				buttonY -= BUTTON_ROW_H;
 			}
 		}
 
 		PandoricalApi.screens().open(player, b.build());
+	}
+
+	/**
+	 * The buttons a letter shows. Items still in it always have the button that takes them out, whoever
+	 * wrote it: a mod that sends a gift and names no buttons has still sent it to be had.
+	 */
+	public static List<MessageButton> buttonsOn(MailMessage message) {
+		List<MessageButton> buttons = new ArrayList<>(message.getButtons());
+		buttons.removeIf(button -> button.getType() == MessageButton.ButtonType.COLLECT_ITEMS && !message.hasUncollectedItems()
+			|| button.getType() == MessageButton.ButtonType.REPLY && message.getSenderUuid() == null);
+		if (message.hasUncollectedItems() && buttons.stream().noneMatch(button -> button.getType() == MessageButton.ButtonType.COLLECT_ITEMS)) {
+			buttons.add(MessageButton.collectItems());
+		}
+		return buttons;
 	}
 
 	private static void backToMailbox(ServerPlayer player) {
@@ -453,6 +468,8 @@ public final class MailScreens {
 		Letters storage = ArenaPost.letters(player);
 		if (message.hasUncollectedItems()) {
 			handleCollectItems(player, message, storage);
+			// Refused, and they have been told why: the letter is all that still holds the items.
+			if (message.hasUncollectedItems()) return;
 		}
 		storage.deleteMessage(player.getUUID(), message.getId());
 		MailHud.updateUnreadCount(player);
@@ -464,7 +481,7 @@ public final class MailScreens {
 		MailMessage message = detailMessage.get(player.getUUID());
 		if (message == null) return;
 
-		Optional<MessageButton> buttonOpt = message.getButtons().stream()
+		Optional<MessageButton> buttonOpt = buttonsOn(message).stream()
 			.filter(b -> b.getId().equals(buttonId))
 			.findFirst();
 		if (buttonOpt.isEmpty()) {
