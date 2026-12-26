@@ -94,7 +94,10 @@ public final class MailScreens {
 	private static final int ROW_W = CONTENT_W - 20;
 	private static final int DETAIL_H = 184;
 	private static final int LETTER_TOP = 66;
+	private static final int LINE_H = 11;
 	private static final int BUTTON_ROW_H = 22;
+	/** The lowest a window goes at the largest interface size the game allows is 240. */
+	private static final int DETAIL_MOST_H = 236;
 	private static final int BULLETIN_H = 178;
 	// The player's inventory keeps vanilla's own spacing: 3x9 grid, hotbar 58 below it,
 	// 8px of panel under that. Compose and the public mailbox are the same kind of
@@ -376,7 +379,8 @@ public final class MailScreens {
 
 	private static void renderDetail(ServerPlayer player, MailMessage message) {
 		List<MessageButton> buttons = buttonsOn(message);
-		int height = DETAIL_H;
+		int belowLetter = BUTTON_ROW_H * ((buttons.size() + 1) / 2) + 6;
+		int height = Math.clamp(LETTER_TOP + linesOf(message.getBody()) * LINE_H + belowLetter, DETAIL_H, DETAIL_MOST_H);
 		ScreenBuilder b = new ScreenBuilder(SCREEN_DETAIL)
 			.size(SCREEN_W, height)
 			.title(Component.translatable("village-mail.screen.message_title").getString())
@@ -414,7 +418,7 @@ public final class MailScreens {
 			ComponentType.PROP_TEXT, message.getBody(),
 			ComponentType.PROP_COLOR, INK_BODY,
 			ComponentType.PROP_WRAP_WIDTH, String.valueOf(CONTENT_W),
-			ComponentType.PROP_MAX_LINES, "7"
+			ComponentType.PROP_MAX_LINES, String.valueOf((height - LETTER_TOP - belowLetter) / LINE_H)
 		));
 
 		int buttonX = MARGIN;
@@ -449,6 +453,25 @@ public final class MailScreens {
 			buttons.add(MessageButton.collectItems());
 		}
 		return buttons;
+	}
+
+	/** About how many lines a letter takes, never fewer than it does: only a player's own game knows how wide its letters are. */
+	private static int linesOf(String body) {
+		int lines = 0;
+		for (String paragraph : body.split("\\R", -1)) {
+			int across = 0;
+			lines++;
+			for (String word : paragraph.split(" ")) {
+				int wide = word.length() * 6;
+				if (across > 0 && across + 4 + wide > CONTENT_W) {
+					lines++;
+					across = wide;
+				} else {
+					across += (across > 0 ? 4 : 0) + wide;
+				}
+			}
+		}
+		return lines;
 	}
 
 	private static void backToMailbox(ServerPlayer player) {
@@ -550,7 +573,7 @@ public final class MailScreens {
 		session.body = "";
 		session.consumed = false;
 		if (mode == ComposeMode.FORWARD && prefillBody != null) {
-			session.body = Component.translatable("village-mail.screen.forwarded_prefix").getString() + "\n" + prefillBody;
+			session.body = Component.translatable("village-mail.screen.forwarded_prefix").getString() + " " + prefillBody.strip().replaceAll("\\s*\\R\\s*", " ");
 		}
 
 		// Open first, register second. openContainer tears down whatever menu the
