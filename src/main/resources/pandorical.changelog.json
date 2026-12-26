@@ -5,6 +5,9 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.16": [
+      "A villager has to walk up to a public mailbox to become a mail carrier."
+    ],
     "1.1.15": [
       "Anything sent in a letter can be taken out of it, whoever wrote it, and deleting a letter never loses what is in it.",
       "A letter's window grows with the letter, so a long one written in paragraphs is read whole."
