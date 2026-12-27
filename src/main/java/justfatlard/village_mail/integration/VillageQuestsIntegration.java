@@ -43,6 +43,9 @@ public class VillageQuestsIntegration {
     // VillageQuestsAPI
     private static Method cachedModifyReputationMethod;   // static: (ServerPlayer, BlockPos, int, String) -> boolean
 
+    /** static: (ServerPlayer, BlockPos, int points, int most) -> boolean; null if this Village Quests keeps no count of what is owed. */
+    private static Method cachedGiveSuppliesMethod;
+
     // RecentActionsMemory
     private static Method cachedGetVillageNameMethod;     // static: (BlockPos) -> String
     private static Method cachedKnowsVillageMethod;       // static: (ServerPlayer, BlockPos) -> boolean
@@ -109,6 +112,13 @@ public class VillageQuestsIntegration {
             cachedKnowsVillageMethod = apiClass.getMethod("knowsVillage", ServerPlayer.class, BlockPos.class);
         } catch (Exception e) {
             LOGGER.warn("This Village Quests cannot say which villages a player knows: {}", e.getMessage());
+        }
+
+        try {
+            cachedGiveSuppliesMethod = Class.forName("justfatlard.village_quests.api.VillageQuestsAPI")
+                .getMethod("giveSupplies", ServerPlayer.class, BlockPos.class, int.class, int.class);
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("This Village Quests keeps no count of supplies owed, so a gift pays nothing off");
         }
 
         // VillagerMemory reflection (optional: persists deep confession across restarts)
@@ -355,7 +365,8 @@ public class VillageQuestsIntegration {
 
     /**
      * Thanks a player for a gift with standing in the village at a place: what taking the same
-     * things out of its Builder's Table costs, rounded down, so giving them back never gains any.
+     * things out of its Builder's Table costs, rounded down, so giving them back never gains any. It pays
+     * for what they took before it counts as a gift, and only a gift is held to {@link #MOST_PER_GIFT}.
      */
     public static void processDonationReputation(ServerLevel world, BlockPos village,
                                                  ServerPlayer donor, List<ItemStack> gift) {
@@ -373,15 +384,16 @@ public class VillageQuestsIntegration {
                 rare |= standing / stack.getCount() >= RARE;
             }
             // A hair over, since thirds and ninths of a point do not add up exactly.
-            int reputation = (int) Math.min(MOST_PER_GIFT, Math.floor(earned + 1e-9));
+            int reputation = (int) Math.min(Integer.MAX_VALUE, Math.floor(earned + 1e-9));
             if (reputation <= 0) return;
 
-            cachedModifyReputationMethod.invoke(null, donor, village, reputation, "donation");
+            if (cachedGiveSuppliesMethod != null) cachedGiveSuppliesMethod.invoke(null, donor, village, reputation, MOST_PER_GIFT);
+            else cachedModifyReputationMethod.invoke(null, donor, village, Math.min(MOST_PER_GIFT, reputation), "donation");
             cachedRecordActionMethod.invoke(null, donor, cachedGiftGivenAction, village,
                 String.format("Donated %d items to the village", gift.size()));
             donor.sendSystemMessage(Component.translatable(rare ? "village-mail.quest.donation.rare" : "village-mail.quest.donation.normal")
                 .withStyle(ChatFormatting.GREEN), false);
-            LOGGER.info("{} donated {} items, earned {} reputation", donor.getName().getString(), gift.size(), reputation);
+            LOGGER.info("{} donated {} items, worth {} reputation", donor.getName().getString(), gift.size(), reputation);
         } catch (Exception e) {
             LOGGER.error("Failed to process donation reputation: {}", e.getMessage(), e);
         }

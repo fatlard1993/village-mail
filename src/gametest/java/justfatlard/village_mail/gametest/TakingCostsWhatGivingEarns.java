@@ -52,12 +52,29 @@ public final class TakingCostsWhatGivingEarns implements FabricClientGameTest {
 				if (VillageQuests.getVillageManager().findNearestVillage(level, mailbox) == null) {
 					throw new AssertionError("Village Quests sees no village at the bell");
 				}
+				// Goodwill enough to pay for everything taken here, so that all of it shows.
+				VillageQuestsAPI.modifyPlayerReputation(player, table, 1000, "gametest");
+				if (standing() != 1000) throw new AssertionError("given 1000 standing, and has " + standing());
 				if (!PandoricalApi.isAvailable(player)) throw new AssertionError("the test client cannot open the table");
 
 				farm(level, "64 cobblestone in gifts of 4", Items.COBBLESTONE, new ItemStack(Items.COBBLESTONE, 4), 16);
 				farm(level, "64 logs sawn into 256 planks", Items.OAK_LOG, new ItemStack(Items.OAK_PLANKS, 32), 8);
 				farm(level, "64 iron split into 576 nuggets", Items.IRON_INGOT, new ItemStack(Items.IRON_NUGGET, 48), 12);
 				farm(level, "64 sand melted and cut into panes", Items.SAND, new ItemStack(Items.GLASS_PANE, 10), 16);
+
+				int fond = standing();
+				VillageQuestsAPI.modifyPlayerReputation(player, table, 20 - fond, "gametest");
+				farm(level, "64 cobblestone beyond their goodwill, in gifts of 4", Items.COBBLESTONE, new ItemStack(Items.COBBLESTONE, 4), 16);
+				if (standing() != 20 || VillageQuestsAPI.suppliesOwed(player, table) != 0) {
+					faults.add("everything taken was given back, and a standing of 20 is " + standing() + " with " + VillageQuestsAPI.suppliesOwed(player, table) + " owed");
+				}
+				farm(level, "64 iron beyond their goodwill, given back at once", Items.IRON_INGOT, new ItemStack(Items.IRON_INGOT, 64), 1);
+				if (standing() != 20) faults.add("64 iron given back in one gift left a standing of 20 at " + standing());
+				Main.MAIL_MANAGER.submitDonation(List.of(new ItemStack(Items.IRON_INGOT, 64)), player.getUUID(), player.getName().getString(), mailbox, level);
+				// The goodwill that rounding kept from the gifts above comes back with it, on top of the most a gift earns.
+				int due = 20 + (1000 - fond) + 50;
+				if (standing() != due) faults.add("a gift of 64 iron took a standing of 20 to " + standing() + ", not " + due);
+				VillageQuestsAPI.modifyPlayerReputation(player, table, 1000 - standing(), "gametest");
 
 				VillageData village = stock(level, Items.COBBLESTONE, 64);
 				int before = standing();
@@ -101,7 +118,7 @@ public final class TakingCostsWhatGivingEarns implements FabricClientGameTest {
 					faults.add("a new table has " + village.getMaterialCount(Items.COBBLESTONE) + " of the 64 cobblestone the lost one had");
 				}
 				stock(level, Items.DIRT, 27 * 64);
-				justfatlard.village_builder.Main.VILLAGE_DATA_MANAGER.addMaterialToVillage(level, table, Items.COBBLESTONE, 32);
+				justfatlard.village_builder.Main.VILLAGE_DATA_MANAGER.addMaterialToVillage(level, table, Items.COBBLESTONE, 32, player);
 				int back = onTheGround(level, Items.COBBLESTONE);
 				if (back > 0) faults.add(back + " of 32 cobblestone handed to a Builder with full stores fell back on the ground");
 				village(level).clearMaterials();
