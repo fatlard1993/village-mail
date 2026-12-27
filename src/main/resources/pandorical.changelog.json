@@ -5,6 +5,11 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.17": [
+      "Word that mail has come fits on the screen, and so does the unread badge in the corner.",
+      "Old letters clear themselves after 30 days, or as many as an op sets, and you can mark all your mail read or clear it at a press.",
+      "A gift to a village first pays off supplies you owe it."
+    ],
     "1.1.16": [
       "A villager has to walk up to a public mailbox to become a mail carrier."
     ],
