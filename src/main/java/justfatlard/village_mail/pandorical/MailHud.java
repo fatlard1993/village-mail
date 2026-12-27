@@ -26,6 +26,8 @@ public final class MailHud {
 
 	private static final String OVERLAY_ID = "village-mail:unread_mail";
 	private static final String TEXT_COMPONENT_ID = "unread_text";
+	/** A corner is measured by the width given: with none, the text starts at the margin and runs off the screen. */
+	private static final int WIDTH = 60;
 
 	// Players the badge is currently shown for, so we know whether to show() or update()/hide()
 	private static final Set<UUID> shown = ConcurrentHashMap.newKeySet();
@@ -53,7 +55,8 @@ public final class MailHud {
 
 		if (shown.add(uuid)) {
 			ComponentBuilder textComponent = new ComponentBuilder(TEXT_COMPONENT_ID, ComponentType.TEXT)
-				.pos(0, 0)
+				.bounds(0, 0, WIDTH, 9)
+				.prop(ComponentType.PROP_ALIGN, "right")
 				.prop(ComponentType.PROP_TEXT, text)
 				.prop(ComponentType.PROP_COLOR, "#FFD700")
 				.prop(ComponentType.PROP_SHADOW, "true");

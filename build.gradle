@@ -66,6 +66,15 @@ dependencies {
 	}
 }
 
+// Pandorical's client classes are in a source set of their own, which a project dependency leaves
+// out; the tests read the unread badge as the client holds it.
+evaluationDependsOn(':pandorical')
+def pandoricalClientClasses = project(':pandorical').sourceSets.client.output
+
+dependencies {
+	gametestCompileOnly(pandoricalClientClasses)
+}
+
 // Fabric tests these predicates against the loader's *normalized* game version,
 // not Mojang's id: 26.3-snapshot-10 is compared as 26.3-alpha.10. So a floor of
 // ">=26.3" is false on every 26.3 snapshot, and writing the obvious thing makes
