@@ -24,6 +24,17 @@ public interface Letters {
 
 	void deleteMessage(UUID playerUuid, UUID messageId);
 
+	/** Throws away every read letter but those with something still in them; returns how many went. */
+	default int clearRead(UUID playerUuid) {
+		int gone = 0;
+		for (MailMessage message : getReadMessages(playerUuid)) {
+			if (message.hasUncollectedItems()) continue;
+			deleteMessage(playerUuid, message.getId());
+			gone++;
+		}
+		return gone;
+	}
+
 	/** Letters held at the post for a player with no mailbox. */
 	int getPendingCount(UUID playerUuid);
 

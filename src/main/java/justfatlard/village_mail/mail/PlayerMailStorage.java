@@ -1,5 +1,8 @@
 package justfatlard.village_mail.mail;
 
+import justfatlard.pandorical.api.PandoricalApi;
+import justfatlard.pandorical.api.SettingsApi;
+import justfatlard.village_mail.Main;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -60,6 +63,8 @@ public class PlayerMailStorage implements Letters {
 
 	private static final int AUTO_SAVE_INTERVAL = 6000; // 5 minutes in ticks
 	private int ticksSinceLastSave = 0;
+	private int ticksSinceCleared = 0;
+	private static SettingsApi.Setting<Integer> letterDays;
 	/** Saves written off the server thread, one after another in the order they were made. */
 	private CompletableFuture<Void> writing = CompletableFuture.completedFuture(null);
 
@@ -91,6 +96,9 @@ public class PlayerMailStorage implements Letters {
 	 * Initialize the storage system. Call from mod initializer.
 	 */
 	public static void init() {
+		letterDays = PandoricalApi.settings().serverGroup(Main.MOD_ID, "Village Mail")
+			.number("letterDays", "Clear letters older than", 0, 365, 1, 30)
+			.describe("Days, read or not; 0 keeps them for good. A letter with something still in it is always kept");
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			if (INSTANCE == null) {
 				INSTANCE = new PlayerMailStorage();
@@ -102,6 +110,7 @@ public class PlayerMailStorage implements Letters {
 				INSTANCE.server = server;
 			}
 			LOGGER.info("Loaded mail storage");
+			INSTANCE.clearOld();
 		});
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -289,6 +298,28 @@ public class PlayerMailStorage implements Letters {
 		}
 	}
 
+	/** Letters past the age an op has set are thrown away, held ones too, but never one with something still in it. */
+	public void clearOld() {
+		ticksSinceCleared = 0;
+		int days = server == null ? 0 : letterDays.get(server);
+		if (days == 0) return;
+		long before = System.currentTimeMillis() - days * 24L * 60 * 60 * 1000;
+		int gone = 0;
+		for (Map<UUID, List<MailMessage>> post : List.of(playerMessages, pendingMessages)) {
+			for (Map.Entry<UUID, List<MailMessage>> entry : post.entrySet()) {
+				int had = entry.getValue().size();
+				entry.getValue().removeIf(m -> m.getTimestamp() < before && !m.hasUncollectedItems());
+				if (entry.getValue().size() == had) continue;
+				gone += had - entry.getValue().size();
+				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+				if (player != null) justfatlard.village_mail.pandorical.MailHud.updateUnreadCount(player);
+			}
+		}
+		if (gone == 0) return;
+		markDirty();
+		LOGGER.info("Cleared {} letters more than {} days old", gone, days);
+	}
+
 	/**
 	 * Get unread message count for a player.
 	 */
@@ -441,6 +472,7 @@ public class PlayerMailStorage implements Letters {
 	 * Called every server tick. Saves periodically if data is dirty.
 	 */
 	public void tick() {
+		if (++ticksSinceCleared >= AUTO_SAVE_INTERVAL) clearOld();
 		if (dirty) {
 			ticksSinceLastSave++;
 			if (ticksSinceLastSave >= AUTO_SAVE_INTERVAL) {

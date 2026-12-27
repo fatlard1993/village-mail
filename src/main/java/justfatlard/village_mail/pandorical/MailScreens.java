@@ -124,7 +124,11 @@ public final class MailScreens {
 		}
 	}
 
-	private record MailboxSession(String ownerName, boolean showingRead, int scrollOffset, List<MailMessage> visibleSlice) {}
+	/** {@code clearAsked} is when Clear was first pressed, 0 if it has not been. */
+	private record MailboxSession(String ownerName, boolean showingRead, int scrollOffset, List<MailMessage> visibleSlice, long clearAsked) {}
+
+	/** The second press of a double-click is not an answer to a question nobody has read. */
+	private static final long DOUBLE_CLICK_MS = 400;
 
 	private static final class ComposeSession {
 		/** Where it was opened: see {@link ArenaPost#place}. */
@@ -167,6 +171,7 @@ public final class MailScreens {
 		screens.onAction(SCREEN_MAILBOX, "tab_new", (p, d) -> switchTab(p, false));
 		screens.onAction(SCREEN_MAILBOX, "tab_read", (p, d) -> switchTab(p, true));
 		screens.onAction(SCREEN_MAILBOX, "compose_btn", (p, d) -> openCompose(p, ComposeMode.NEW, null, null, null));
+		screens.onAction(SCREEN_MAILBOX, "tidy_btn", (p, d) -> tidyMailbox(p));
 		screens.onAction(SCREEN_MAILBOX, "scroll_up", (p, d) -> scrollMailbox(p, -1));
 		screens.onAction(SCREEN_MAILBOX, "scroll_down", (p, d) -> scrollMailbox(p, 1));
 		for (int i = 0; i < VISIBLE_MESSAGES; i++) {
@@ -267,6 +272,10 @@ public final class MailScreens {
 	}
 
 	private static void renderMailbox(ServerPlayer player, String ownerName, boolean showingRead, int scrollOffset) {
+		renderMailbox(player, ownerName, showingRead, scrollOffset, 0);
+	}
+
+	private static void renderMailbox(ServerPlayer player, String ownerName, boolean showingRead, int scrollOffset, long clearAsked) {
 		// The arena's own post inside a PvP Dimensions arena, the server's anywhere else.
 		Letters storage = ArenaPost.letters(player);
 		List<MailMessage> messages = showingRead
@@ -279,7 +288,7 @@ public final class MailScreens {
 		int visibleEnd = Math.min(clampedScroll + VISIBLE_MESSAGES, messages.size());
 		List<MailMessage> visibleSlice = new ArrayList<>(messages.subList(clampedScroll, visibleEnd));
 
-		mailboxSessions.put(player.getUUID(), new MailboxSession(ownerName, showingRead, clampedScroll, visibleSlice));
+		mailboxSessions.put(player.getUUID(), new MailboxSession(ownerName, showingRead, clampedScroll, visibleSlice, clearAsked));
 
 		String title = Component.translatable("village-mail.screen.mailbox_title", ownerName).getString();
 
@@ -303,6 +312,10 @@ public final class MailScreens {
 			ComponentType.PROP_ENABLED, String.valueOf(!showingRead)));
 		b.button("compose_btn", RIGHT - 76, MAILBOX_H - 26, 76, 18, Map.of(
 			ComponentType.PROP_LABEL_KEY, "village-mail.screen.compose"));
+		b.button("tidy_btn", MARGIN, MAILBOX_H - 26, CONTENT_W - 80, 18, Map.of(
+			ComponentType.PROP_LABEL_KEY, !showingRead ? "village-mail.screen.mark_all_read"
+				: clearAsked == 0 ? "village-mail.screen.clear_read" : "village-mail.screen.clear_sure",
+			ComponentType.PROP_ENABLED, String.valueOf(messages.stream().anyMatch(m -> !showingRead || !m.hasUncollectedItems()))));
 
 		int rowY = ROW_TOP;
 		for (int i = 0; i < visibleSlice.size(); i++) {
@@ -337,6 +350,33 @@ public final class MailScreens {
 		renderMailbox(player, ownerName, showingRead, 0);
 	}
 
+	/** New letters all marked read; read ones thrown away, on a second press, but for those with something still in them. */
+	private static void tidyMailbox(ServerPlayer player) {
+		MailboxSession session = mailboxSessions.get(player.getUUID());
+		if (session == null) return;
+		Letters storage = ArenaPost.letters(player);
+		if (!session.showingRead()) {
+			for (MailMessage message : storage.getUnreadMessages(player.getUUID())) read(player, message);
+			MailHud.updateUnreadCount(player);
+			renderMailbox(player, session.ownerName(), false, 0);
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (session.clearAsked() == 0) {
+			renderMailbox(player, session.ownerName(), true, session.scrollOffset(), now);
+		} else if (now - session.clearAsked() > DOUBLE_CLICK_MS) {
+			int gone = storage.clearRead(player.getUUID());
+			player.sendSystemMessage(Component.translatable("village-mail.feedback.cleared", gone).withStyle(ChatFormatting.GREEN), true);
+			renderMailbox(player, session.ownerName(), true, 0);
+		}
+	}
+
+	private static void read(ServerPlayer player, MailMessage message) {
+		ArenaPost.letters(player).markAsRead(player.getUUID(), message.getId());
+		// Other mods hear about the server's mail, not an arena's.
+		if (!ArenaPost.isArena(player.level())) MailApiImpl.fireMessageRead(player.getUUID(), message);
+	}
+
 	private static void scrollMailbox(ServerPlayer player, int delta) {
 		MailboxSession session = mailboxSessions.get(player.getUUID());
 		if (session == null) return;
@@ -349,9 +389,7 @@ public final class MailScreens {
 		MailMessage message = session.visibleSlice().get(index);
 
 		if (!message.isRead()) {
-			ArenaPost.letters(player).markAsRead(player.getUUID(), message.getId());
-			// Other mods hear about the server's mail, not an arena's.
-			if (!ArenaPost.isArena(player.level())) MailApiImpl.fireMessageRead(player.getUUID(), message);
+			read(player, message);
 			MailHud.updateUnreadCount(player);
 		}
 
