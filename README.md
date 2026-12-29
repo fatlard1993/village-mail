@@ -26,7 +26,7 @@ Mail and mailbox ownership survive server restarts. Mail is saved when the serve
 
 ### Pandorical
 
-Village Mail needs [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical) on the server, and every player who wants to use the mail needs Pandorical on their client. Every mail screen (mailbox list, message detail, compose, public mailbox and notice board) and the unread badge are Pandorical's, so a player without it gets a chat message, "Mail requires the Pandorical mod on your client.", instead of a screen. Why it is built that way is in [VISION.md](VISION.md).
+Village Mail needs [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical) on the server, and on every player's own game: a server running it turns away a Java game without it. Every mail screen (mailbox list, message detail, compose, public mailbox and notice board) and the unread badge are Pandorical's, so a player whose game cannot show them gets a chat message, "Mail requires the Pandorical mod on your client.", instead of a screen. Why it is built that way is in [VISION.md](VISION.md).
 
 ### Development
 
