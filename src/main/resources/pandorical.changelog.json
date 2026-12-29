@@ -5,6 +5,10 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.19": [
+      "One gift that cannot be read no longer loses every other gift on the road.",
+      "A letter's items, taken with a nearly full pack, are as many as were sent."
+    ],
     "1.1.18": [
       "The Neighbours achievements have their cobblestone background again, not a pink and black checkerboard."
     ],
