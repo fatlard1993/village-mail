@@ -1123,9 +1123,9 @@ public final class MailScreens {
 	/** Into the player's inventory, or at their feet when there is no room for it. */
 	private static void giveBack(ServerPlayer player, ItemStack stack) {
 		if (stack.isEmpty()) return;
-		if (!player.getInventory().add(stack.copy())) {
-			player.drop(stack.copy(), false, Prediction.SERVER_ONLY);
-		}
+		// What did not fit is left in the stack handed over, and is all there is to drop.
+		ItemStack left = stack.copy();
+		if (!player.getInventory().add(left)) player.drop(left, false, Prediction.SERVER_ONLY);
 	}
 
 	// ========================================================================
@@ -1363,11 +1363,7 @@ public final class MailScreens {
 		}
 
 		for (ItemStack stack : message.getAttachments()) {
-			if (!stack.isEmpty()) {
-				if (!player.getInventory().add(stack.copy())) {
-					player.drop(stack.copy(), false, Prediction.SERVER_ONLY);
-				}
-			}
+			giveBack(player, stack);
 		}
 
 		if (!ArenaPost.isArena(player.level())) MailApiImpl.fireItemsCollected(player.getUUID(), message);

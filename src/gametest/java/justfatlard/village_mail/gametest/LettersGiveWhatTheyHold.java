@@ -70,6 +70,22 @@ public final class LettersGiveWhatTheyHold implements FabricClientGameTest {
 				check(player.getInventory().countItem(Items.TORCH) == 4, "deleting the letter did not give its torches");
 				check(PlayerMailStorage.get(s).getMessage(player.getUUID(), second).isEmpty(), "the letter could not be deleted");
 			});
+
+			// A pack with room for some of it: the rest is at their feet, and there is no more bread than there was.
+			UUID third = open(context, server, connection, new ItemStack(Items.BREAD, 64));
+			server.runOnServer(s -> {
+				ServerPlayer player = connection.getServerPlayer();
+				for (int slot = 0; slot < 36; slot++) player.getInventory().setItem(slot, new ItemStack(slot == 9 ? Items.BREAD : Items.COBBLESTONE, slot == 9 ? 40 : 64));
+			});
+			press(context, "msgbtn:collect");
+			server.runOnServer(s -> {
+				ServerPlayer player = connection.getServerPlayer();
+				int carried = player.getInventory().countItem(Items.BREAD);
+				int dropped = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(16),
+					item -> item.getItem().is(Items.BREAD)).stream().mapToInt(item -> item.getItem().getCount()).sum();
+				check(PlayerMailStorage.get(s).getMessage(player.getUUID(), third).orElseThrow().isItemsCollected(), "the third letter was never emptied: the test cannot tell");
+				check(carried == 64 && dropped == 40, "40 bread and a letter with 64 came to " + carried + " carried and " + dropped + " dropped");
+			});
 			System.out.println("[village-mail test] PASSED LettersGiveWhatTheyHold");
 		}
 	}
