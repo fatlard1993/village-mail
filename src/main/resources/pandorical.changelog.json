@@ -5,6 +5,9 @@
   ],
   "group": "Together",
   "versions": {
+    "1.1.18": [
+      "The Neighbours achievements have their cobblestone background again, not a pink and black checkerboard."
+    ],
     "1.1.17": [
       "Word that mail has come fits on the screen, and so does the unread badge in the corner.",
       "Old letters clear themselves after 30 days, or as many as an op sets, and you can mark all your mail read or clear it at a press.",
