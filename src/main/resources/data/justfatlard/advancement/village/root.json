@@ -7,7 +7,7 @@
     "description": "Take an interest in somebody else's town",
     "show_toast": true,
     "announce_to_chat": true,
-    "background": "minecraft:textures/block/cobblestone.png"
+    "background": "minecraft:block/cobblestone"
   },
   "criteria": {
     "emerald": {

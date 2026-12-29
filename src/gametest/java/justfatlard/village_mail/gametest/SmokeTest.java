@@ -17,6 +17,6 @@ public final class SmokeTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		Smoke.run(context, "village-mail");
+		Smoke.run(context, "village-mail", session -> VillageTab.hasItsPicture(context));
 	}
 }
