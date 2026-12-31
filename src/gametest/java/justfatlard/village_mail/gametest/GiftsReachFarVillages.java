@@ -50,11 +50,17 @@ public final class GiftsReachFarVillages implements FabricClientGameTest {
 				ServerLevel level = server.overworld();
 				mailbox[0] = session.player().blockPosition().east(3);
 				far[0] = mailbox[0].east(FAR);
+				landRound(level, far[0], true);
 				level.setBlockAndUpdate(mailbox[0], Main.PUBLIC_MAILBOX_BLOCK.defaultBlockState());
 				for (BlockPos place : List.of(mailbox[0], far[0])) {
 					level.setBlockAndUpdate(place.east(2), justfatlard.village_builder.Main.BUILDERS_TABLE_BLOCK.defaultBlockState());
 					level.setBlockAndUpdate(place.east(4), Blocks.BELL.defaultBlockState());
 				}
+				// Founded while its land is there, as a village met by a player is; nobody holds that land from here on.
+				VillageData founded = villageAt(level, far[0]);
+				check(founded != null, "no village is founded at the far Builder's Table");
+				village[0] = founded.getId();
+				landRound(level, far[0], false);
 			});
 			// Village Quests remembers which bells are near a place for a hundred ticks.
 			session.waitTicks(110);
@@ -63,7 +69,6 @@ public final class GiftsReachFarVillages implements FabricClientGameTest {
 				for (BlockPos place : List.of(mailbox[0], far[0])) {
 					check(VillageQuests.getVillageManager().findNearestVillage(level, place) != null, "Village Quests sees no village at " + place);
 				}
-				village[0] = villageAt(level, far[0]).getId();
 				MailScreens.openPublicMailbox(session.player(), mailbox[0]);
 				check(donations(session.player()).size() == 1, "a village the player has never been to is offered: " + donations(session.player()));
 				VillageParcels.get(server).visit(session.player().getUUID(), village[0]);
@@ -136,6 +141,14 @@ public final class GiftsReachFarVillages implements FabricClientGameTest {
 				check(donations(session.player()).isEmpty(), "an arena's mailbox takes donations");
 			});
 		});
+	}
+
+	/** The land a village is read off, with what lies beside it, held or let go. */
+	private static void landRound(ServerLevel level, BlockPos pos, boolean held) {
+		for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+			level.setChunkForced((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z, held);
+			if (held) level.getChunk((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z);
+		}
 	}
 
 	private static VillageData villageAt(ServerLevel level, BlockPos pos) {
